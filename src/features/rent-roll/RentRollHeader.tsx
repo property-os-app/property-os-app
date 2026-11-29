@@ -1,13 +1,13 @@
 import type { ReactNode } from "react";
 import { Calendar, ChevronLeft, ChevronRight, Download, Plus } from "lucide-react";
 import { Button, Select } from "@/components/atoms";
-import { FormField, SearchInput } from "@/components/molecules";
+import { FormField, SearchInput, SegmentedControl } from "@/components/molecules";
 import { KpiRow, PageHeader, Toolbar } from "@/components/organisms";
 import { cn } from "@/lib/cn";
 import { useIsMobile } from "@/lib/useIsMobile";
 import { useProperties } from "@/features/properties/hooks";
 import { RentRollViewSwitch } from "@/features/rent-roll/RentRollViewSwitch";
-import type { RentRollView } from "@/features/rent-roll/yearStats";
+import { rowsByLabels, type RentRollView } from "@/features/rent-roll/yearStats";
 import { useScope } from "@/features/scope/scopeContext";
 import { MobileFilters } from "@/features/shared/MobileFilters";
 
@@ -95,7 +95,12 @@ export interface RentRollHeaderProps {
   description: string;
   picker: PeriodPickerProps;
   export: { onClick: () => void; disabled: boolean; title: string };
-  /** Record Payment (both views; leave out without payment.create). Desktop: left of the switch; phones: shares the Export row. */
+  /**
+   * Desktop row 1, first (left of Month | Year): the Year view's By unit | By tenant switch. Left out (Month view), an invisible
+   * copy keeps its space, so row 1 is just as wide and wraps under the title at the same widths in both views. Phones: never here.
+   */
+  rowsSwitch?: ReactNode;
+  /** Record Payment (both views; leave out without payment.create). Desktop: last in row 1, far right; phones: shares the Export row. */
   recordPayment?: { onClick: () => void; disabled: boolean; title?: string };
   search: { value: string; onChange: (value: string) => void };
   /** Desktop row 2, after search and Property: the view's own chips and controls. */
@@ -106,11 +111,12 @@ export interface RentRollHeaderProps {
 
 /**
  * The Rent Roll header shared by the Month and Year views, so switching only changes the content, never where the controls are.
- * Row 1: title and a one-line description; Record Payment, the Month | Year switch, the period picker, Export CSV.
+ * Row 1: title and a one-line description; then, right-aligned: By unit | By tenant (Year view only), the Month | Year switch,
+ * the period picker, Export CSV, Record Payment. The Month view keeps the switch's space (invisible), so nothing moves between views.
  * Row 2 (desktop): search and Property at fixed widths, then the view's `controls`. Phones: the switch, the picker and the
  * Export row stacked, then search + Filters (the sheet holds the view's filters and Property). The KPIs come after this, in each view.
  */
-export function RentRollHeader({ view, period, description, picker, export: exp, recordPayment, search, controls, filters }: RentRollHeaderProps) {
+export function RentRollHeader({ view, period, description, picker, export: exp, rowsSwitch, recordPayment, search, controls, filters }: RentRollHeaderProps) {
   const isMobile = useIsMobile();
   const exportButton = (className?: string) => (
     <Button className={className} icon={<Download size={16} strokeWidth={1.5} />} disabled={exp.disabled} onClick={exp.onClick} aria-label="Export CSV" title={exp.title}>
@@ -150,10 +156,20 @@ export function RentRollHeader({ view, period, description, picker, export: exp,
             </div>
           ) : (
             <>
-              {paymentButton()}
+              {rowsSwitch ?? (
+                <div className="invisible" aria-hidden inert>
+                  <SegmentedControl
+                    aria-label="Rows"
+                    value="unit"
+                    onChange={() => {}}
+                    segments={(["unit", "lease"] as const).map((v) => ({ value: v, label: rowsByLabels[v] }))}
+                  />
+                </div>
+              )}
               <RentRollViewSwitch view={view} period={period} />
               <PeriodPicker {...picker} />
               {exportButton()}
+              {paymentButton()}
             </>
           )
         }
