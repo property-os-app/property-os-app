@@ -58,7 +58,7 @@ const FILTERED_TOTALS_NOTE = "Totals include all units in scope, not just the fi
 /**
  * /rent-roll?view=year&year=YYYY: the client's spreadsheet rent roll from GET /rent-roll/year. The shared RentRollHeader (same
  * layout as the Month view): By unit | By tenant (desktop), Month | Year switch, year picker (limited to `availableYears`), Export CSV (the whole year for the
- * scope), Record Payment; search, Property (the app-wide scope), then chips Ends soon / Unpaid months / Vacant (?q= and ?chips= in the URL), Columns menu (saved per browser).
+ * scope), Record Payment; search, Property (the app-wide scope), Columns menu (saved per browser), then chips Ends soon / Unpaid months / Vacant (?q= and ?chips= in the URL), Full screen at the right end.
  * A "By unit | By tenant" switch (?rows=lease; unit is the default and isn't written): one row per unit (its current tenant)
  * or one per lease (a unit that changed tenants shows twice, older first). Then the summary cards (YearSummary) and the
  * colour key. Desktop: YearTable, with a Full screen button (YearFullscreen: the same table over the whole window); phones: YearCards. A row opens its lease (back returns to this year); a vacant / reserved
@@ -249,11 +249,12 @@ export function RentRollYearView() {
         search={{ value: search, onChange: setSearch }}
         controls={
           <>
+            {/* Right after Property (its panel opens right-aligned, under the button, so it stays on screen). */}
+            <ColumnsMenu options={[...YEAR_OPTIONAL_COLUMNS]} visible={columns.visible} onToggle={columns.toggle} onReset={columns.reset} />
             {chipRow}
-            {/* ml-auto: stays at the right edge even when the toolbar wraps, so its right-aligned panel stays on screen. */}
-            <ColumnsMenu className="ml-auto" options={[...YEAR_OPTIONAL_COLUMNS]} visible={columns.visible} onToggle={columns.toggle} onReset={columns.reset} />
+            {/* ml-auto: Full screen keeps to the right end, even when the toolbar wraps. */}
             {!outdated && (
-              <Button ref={fullscreenButton} icon={<Maximize size={16} strokeWidth={1.5} />} onClick={fullscreen.open}>
+              <Button ref={fullscreenButton} className="ml-auto" icon={<Maximize size={16} strokeWidth={1.5} />} onClick={fullscreen.open}>
                 Full screen
               </Button>
             )}
