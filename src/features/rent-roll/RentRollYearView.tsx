@@ -57,8 +57,8 @@ const FILTERED_TOTALS_NOTE = "Totals include all units in scope, not just the fi
 
 /**
  * /rent-roll?view=year&year=YYYY: the client's spreadsheet rent roll from GET /rent-roll/year. The shared RentRollHeader (same
- * layout as the Month view): Record Payment, Month | Year switch, year picker (limited to `availableYears`), Export CSV (the whole year for the
- * scope); search, Property (the app-wide scope), then chips Ends soon / Unpaid months / Vacant (?q= and ?chips= in the URL), Columns menu (saved per browser).
+ * layout as the Month view): By unit | By tenant (desktop), Month | Year switch, year picker (limited to `availableYears`), Export CSV (the whole year for the
+ * scope), Record Payment; search, Property (the app-wide scope), then chips Ends soon / Unpaid months / Vacant (?q= and ?chips= in the URL), Columns menu (saved per browser).
  * A "By unit | By tenant" switch (?rows=lease; unit is the default and isn't written): one row per unit (its current tenant)
  * or one per lease (a unit that changed tenants shows twice, older first). Then the summary cards (YearSummary) and the
  * colour key. Desktop: YearTable, with a Full screen button (YearFullscreen: the same table over the whole window); phones: YearCards. A row opens its lease (back returns to this year); a vacant / reserved
@@ -240,6 +240,7 @@ export function RentRollYearView() {
           disabled: !data || rows.length === 0,
           title: scope ? "Exports the whole year for the selected property" : "Exports the whole year for all properties",
         }}
+        rowsSwitch={isMobile ? undefined : rowsSwitch}
         recordPayment={
           canPay
             ? { onClick: () => setPaying(true), disabled: targets.length === 0, title: currentMonth.isError ? "Couldn't load the tenants. Reload the page to try again." : undefined }
@@ -249,7 +250,6 @@ export function RentRollYearView() {
         controls={
           <>
             {chipRow}
-            {rowsSwitch}
             {/* ml-auto: stays at the right edge even when the toolbar wraps, so its right-aligned panel stays on screen. */}
             <ColumnsMenu className="ml-auto" options={[...YEAR_OPTIONAL_COLUMNS]} visible={columns.visible} onToggle={columns.toggle} onReset={columns.reset} />
             {!outdated && (

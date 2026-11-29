@@ -75,7 +75,7 @@ type PaymentOpen = { leaseId?: string };
 
 /**
  * /rent-roll Month view (the default; Year view is RentRollYearView). The shared RentRollHeader (same layout as the Year view):
- * Record Payment, Month | Year, month picker (?month=YYYY-MM), Export CSV (the whole month, monthCsv); search + Property, then
+ * Month | Year, month picker (?month=YYYY-MM), Export CSV (the whole month, monthCsv), Record Payment; search + Property, then
  * the status segments, sort (cards) and table/cards toggle. Then the KPIs from the summary, the table with totals and Add charge. Rent is billed automatically (Settings → Billing), so there is no generate button. A row (or "Open ledger") opens the lease page, Ledger tab.
  */
 export function RentRollMonthView() {
