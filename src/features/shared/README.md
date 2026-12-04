@@ -72,6 +72,10 @@ Phone (under md) toolbar pieces; desktop toolbars use only the compact `SortSele
 - `RatingStars({ value })`: five stars, `value` filled (read only, "4 stars out of 5" for screen readers). Ticket history and the vendor Tickets tab.
 - `RatingInput({ value, onChange, aria-label | aria-labelledby, disabled })`: 1–5 picker as a radio group ("1 star" … "5 stars"): one tab stop, Arrow keys / Home / End move and pick, 44px targets, visible focus ring. Resolve modal and the resolved ticket's edit.
 
+## PeriodPicker.tsx
+- `PeriodPicker(props)`: ‹ label › with the middle button back to the current month / year (or `currentTitle` for another action); the middle button is at least 176px so "September 2026" and "2026" take the same space. `PeriodPickerProps`, `PeriodUnit`. Used by the Rent Roll and Expenses headers.
+- `PeriodUnitSwitch({ value, onChange, label })`: the Month | Year `SegmentedControl` (full width on phones); the caller decides what switching does to the URL.
+
 ## MergedSortHeader.tsx
 - `MergedSortHeader({ sort, onSortChange, keys })`: the header of a DataTable column that merges sortable columns: one sort button per merged column ("Rating · Jobs", "Tenant · Unit"), same look and cycle as DataTable's own. Use it as the column `header`, without `sortable`. `MergedSortHeaderProps`.
 

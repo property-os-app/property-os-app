@@ -1,7 +1,5 @@
 import { useSearchParams } from "react-router";
-import { SegmentedControl } from "@/components/molecules";
-import { cn } from "@/lib/cn";
-import { useIsMobile } from "@/lib/useIsMobile";
+import { PeriodUnitSwitch } from "@/features/shared/PeriodPicker";
 import { viewSwitchParams, type RentRollView } from "@/features/rent-roll/yearStats";
 
 /**
@@ -10,19 +8,11 @@ import { viewSwitchParams, type RentRollView } from "@/features/rent-roll/yearSt
  */
 export function RentRollViewSwitch({ view, period }: { view: RentRollView; period: string }) {
   const [, setParams] = useSearchParams();
-  const isMobile = useIsMobile();
   return (
-    <SegmentedControl<RentRollView>
-      aria-label="Rent roll view"
+    <PeriodUnitSwitch
+      label="Rent roll view"
       value={view}
-      onChange={(next) => {
-        if (next !== view) setParams((prev) => viewSwitchParams(prev, next, period), { preventScrollReset: true });
-      }}
-      segments={[
-        { value: "month", label: "Month" },
-        { value: "year", label: "Year" },
-      ]}
-      className={cn(isMobile && "w-full [&>button]:h-9 [&>button]:flex-1 [&>button]:justify-center")}
+      onChange={(next) => setParams((prev) => viewSwitchParams(prev, next, period), { preventScrollReset: true })}
     />
   );
 }

@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { expensePath, type ExpensePageState } from "@/features/expenses/origin";
 import { useNavigate } from "react-router";
 import { CheckCircle2, CirclePlus, Play, UserPlus, Wrench, XCircle } from "lucide-react";
 import { Button, Caption, Dash, H3, Skeleton, Small } from "@/components/atoms";
@@ -152,7 +153,7 @@ export function TicketDrawer({ id, placeholder, onAction, onClose }: TicketDrawe
                   <li key={e.id}>
                     <button
                       type="button"
-                      onClick={() => void navigate(`/expenses?expense=${encodeURIComponent(e.id)}`)}
+                      onClick={() => void navigate(expensePath(e.id), { state: { from: "ticket", ticket: { id: t.id, number: t.ticketNumber } } satisfies ExpensePageState })}
                       className={cn("flex w-full flex-wrap items-center gap-x-3 gap-y-1 py-2.5 text-left hover:bg-surface-3 max-md:min-h-11", linkFocus)}
                     >
                       <span className="font-semibold text-success">{e.expenseNumber}</span>

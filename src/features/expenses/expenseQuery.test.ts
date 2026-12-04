@@ -13,7 +13,7 @@ const base: ExpenseQueryInput = {
 
 describe("expenseQuery", () => {
   it("always sends year to date and leaves out the defaults", () => {
-    expect(expenseQuery(base)).toEqual({ page: 1, pageSize: 25, from: "2026-01-01", to: "2026-10-28" });
+    expect(expenseQuery(base)).toEqual({ page: 1, pageSize: 25, from: "2026-01-01", to: "2026-12-31" });
   });
 
   it("sends the scope as propertyId", () => {
@@ -34,7 +34,7 @@ describe("expenseQuery", () => {
     const q = expenseQuery({
       ...base,
       search: "  plumb ",
-      filters: { ...initialExpenseFilters, category: "REPAIRS", vendor: "v1", status: "PENDING_APPROVAL", range: "last-year", voided: "1" },
+      filters: { ...initialExpenseFilters, category: "REPAIRS", vendor: "v1", status: "PENDING_APPROVAL", year: "2025", voided: "1" },
       sort: { key: "amount", direction: "asc" },
       page: 3,
     });
@@ -54,23 +54,23 @@ describe("expenseQuery", () => {
   });
 
   it("sends the custom range, swapped when reversed", () => {
-    const q = expenseQuery({ ...base, filters: { ...initialExpenseFilters, range: "custom", from: "2026-06-30", to: "2026-06-01" } });
+    const q = expenseQuery({ ...base, filters: { ...initialExpenseFilters, period: "custom", from: "2026-06-30", to: "2026-06-01" } });
     expect([q.from, q.to]).toEqual(["2026-06-01", "2026-06-30"]);
   });
 });
 
 describe("expenseSummaryQuery", () => {
   it("follows the range and property only", () => {
-    const filters = { ...initialExpenseFilters, range: "this-month" as const, category: "REPAIRS", status: "APPROVED" as const };
-    expect(expenseSummaryQuery({ ...base, scope: "p1", filters })).toEqual({ from: "2026-10-01", to: "2026-10-28", propertyId: "p1" });
-    expect(expenseSummaryQuery({ ...base, scope: "p1", filters: { ...filters, portfolio: "1" } })).toEqual({ from: "2026-10-01", to: "2026-10-28" });
+    const filters = { ...initialExpenseFilters, period: "month" as const, category: "REPAIRS", status: "APPROVED" as const };
+    expect(expenseSummaryQuery({ ...base, scope: "p1", filters })).toEqual({ from: "2026-10-01", to: "2026-10-31", propertyId: "p1" });
+    expect(expenseSummaryQuery({ ...base, scope: "p1", filters: { ...filters, portfolio: "1" } })).toEqual({ from: "2026-10-01", to: "2026-10-31" });
   });
 });
 
 describe("activeExpenseFilterCount", () => {
-  it("counts changed filters, the custom range once", () => {
+  it("counts changed filters, never the period (it sits in the header)", () => {
     expect(activeExpenseFilterCount(initialExpenseFilters)).toBe(0);
-    expect(activeExpenseFilterCount({ ...initialExpenseFilters, range: "custom", from: "2026-01-01", to: "2026-02-01", status: "APPROVED" })).toBe(2);
+    expect(activeExpenseFilterCount({ ...initialExpenseFilters, period: "custom", from: "2026-01-01", to: "2026-02-01", status: "APPROVED" })).toBe(1);
   });
 });
 

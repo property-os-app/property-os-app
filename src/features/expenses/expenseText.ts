@@ -32,3 +32,14 @@ export function deleteConsequence(expense: Pick<Expense, "expenseNumber" | "desc
   if (isOwner) parts.push("Recorded in the audit log.");
   return parts.join(" ");
 }
+
+/** The approval steps, oldest first: recorded, approved (or "automatically (Owner)"), rejected and voided with their reasons, waiting. */
+export function expenseTimeline(e: Expense): { label: string; when: string | null; reason?: string | null }[] {
+  const steps: { label: string; when: string | null; reason?: string | null }[] = [{ label: `Recorded by ${e.createdBy.name}`, when: e.createdAt }];
+  if (e.status === "APPROVED" && isAutoApproved(e)) steps.push({ label: "Approved automatically (Owner)", when: e.approvedAt });
+  else if (e.approvedBy) steps.push({ label: `Approved by ${e.approvedBy.name}`, when: e.approvedAt });
+  if (e.rejectedBy) steps.push({ label: `Rejected by ${e.rejectedBy.name}`, when: e.rejectedAt, reason: e.rejectionReason });
+  if (e.voidedBy) steps.push({ label: `Voided by ${e.voidedBy.name}`, when: e.voidedAt, reason: e.voidReason });
+  if (e.status === "PENDING_APPROVAL") steps.push({ label: "Waiting for approval", when: null });
+  return steps;
+}

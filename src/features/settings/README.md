@@ -32,7 +32,7 @@ Settings: the General tab (theme, saved on this device, no API), the Lease templ
 - `LIST_WORDS`: "category" / "type" words per list. `usageText(count)`: "Not used yet" / "Used by 3 expenses". `suggestsArchive(message)`: the 409 asks to archive instead.
 
 ## AuditLogPage.tsx
-- `AuditLogPage`: `/settings/audit-log`, Owner only. GET /audit-log newest first, 25 per page. Filters: Record type, From / To (a reversed range shows an error and doesn't load), "Only this record" chip, Clear all. Table from md (When / who, Action badge, Record (links while the expense exists, "(deleted)" after), Changes, wrapping so it fits), cards on phones. Loading, empty and error states.
+- `AuditLogPage`: `/settings/audit-log`, Owner only. GET /audit-log newest first, 25 per page. Filters: Record type, From / To (a reversed range shows an error and doesn't load), "Only this record" chip, Clear all. Table from md (When / who, Action badge, Record (links to `/expenses/<id>` with `from: "audit-log"`; "(deleted)" on the delete entry), Changes, wrapping so it fits), cards on phones. Loading, empty and error states.
 
 ## AuditEntryDetails.tsx
 - `AuditEntryDetails({ entry, lookup })`: an edit's "Amount: $52.50 → $45.00" lines, or a deleted expense's summary and its deleted documents.

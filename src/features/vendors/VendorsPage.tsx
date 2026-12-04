@@ -1,4 +1,5 @@
 import { useMemo, useState, type ReactNode } from "react";
+import { useSearchParams } from "react-router";
 import { Plus, SearchX, Truck } from "lucide-react";
 import { Button, Checkbox, Dash, Select, Skeleton } from "@/components/atoms";
 import { Card, EmptyState, FormField, InlineError, KpiCard, SearchInput, toast } from "@/components/molecules";
@@ -40,6 +41,9 @@ const sortOptions: SortOption[] = [
   { key: "jobs", label: "Jobs", kind: "number" },
 ];
 
+/** The open vendor drawer's query key: /vendors?vendor=<id> (expense pages go back to it). */
+const OPEN_KEY = "vendor";
+
 /**
  * /vendors: the contractor directory (GET /vendors?includeArchived=true once; search, filters and sort on the client, in the
  * URL). Expired, then expiring insurance sorts first (server order). KPIs (total, active jobs, average rating, insurance)
@@ -59,7 +63,19 @@ export function VendorsPage() {
 
   const [view, setView] = useListView("vendors", "cards");
   const isMobile = useIsMobile();
-  const [openId, setOpenId] = useState<string | null>(null);
+  // The open drawer is in the URL (?vendor=<id>), so Back from an expense page reopens it.
+  const [params, setParams] = useSearchParams();
+  const openId = params.get(OPEN_KEY);
+  const setOpenId = (id: string | null) =>
+    setParams(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        if (id) next.set(OPEN_KEY, id);
+        else next.delete(OPEN_KEY);
+        return next;
+      },
+      { replace: true, preventScrollReset: true },
+    );
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<Vendor | null>(null);
   const [archiving, setArchiving] = useState<Vendor | null>(null);

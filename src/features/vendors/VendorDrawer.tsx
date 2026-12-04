@@ -12,6 +12,7 @@ import { useAuth } from "@/features/auth/authContext";
 import { ExpenseAmount, ExpenseStatusBadges } from "@/features/expenses/ExpenseParts";
 import { propertyLine } from "@/features/expenses/expenseText";
 import { useExpenses } from "@/features/expenses/hooks";
+import { expensePath, type ExpensePageState } from "@/features/expenses/origin";
 import { ContactLink } from "@/features/shared/ContactLink";
 import { useTradeLabel, useVendor } from "@/features/vendors/hooks";
 import { InactiveBadge, InsuranceBadge, type VendorActions } from "@/features/vendors/VendorParts";
@@ -153,8 +154,8 @@ function ExpensesTab({ vendor }: { vendor: Vendor }) {
   const list = useExpenses({ page, pageSize: PAGE_SIZE, vendorId: vendor.id, includeVoided: true });
   const isManager = me?.role === "PROPERTY_MANAGER";
 
-  // The Expenses page opens the drawer for ?expense= (a drawer never opens on top of another).
-  const open = (e: Expense) => void navigate(`/expenses?vendor=${encodeURIComponent(vendor.id)}&expense=${encodeURIComponent(e.id)}`);
+  // The expense page; its Back returns here (/vendors?vendor=<id> reopens this drawer).
+  const open = (e: Expense) => void navigate(expensePath(e.id), { state: { from: "vendor", vendor: { id: vendor.id, name: vendor.name } } satisfies ExpensePageState });
 
   const state = list.isPending ? "loading" : list.isError ? "error" : list.data.items.length === 0 ? "empty" : "ideal";
   const rows = list.data?.items ?? [];

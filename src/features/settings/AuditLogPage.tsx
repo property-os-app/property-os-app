@@ -7,6 +7,7 @@ import { errorText } from "@/lib/api";
 import { useIsMobile } from "@/lib/useIsMobile";
 import { serverPageSummary } from "@/lib/useServerTable";
 import { useAuth } from "@/features/auth/authContext";
+import { expensePath, type ExpensePageState } from "@/features/expenses/origin";
 import { timestampText } from "@/features/maintenance/ticketText";
 import { textLink } from "@/features/shared/linkClass";
 import { AuditEntryDetails } from "@/features/settings/AuditEntryDetails";
@@ -39,7 +40,7 @@ function RecordCell({ entry, onOnly }: { entry: AuditLogEntry; onOnly: (entry: A
   return (
     <span className="flex flex-col items-start gap-0.5">
       {entry.entityType === "Expense" && !deleted ? (
-        <Link to={`/expenses?expense=${encodeURIComponent(entry.entityId)}`} className={textLink} onClick={(e) => e.stopPropagation()}>
+        <Link to={expensePath(entry.entityId)} state={{ from: "audit-log" } satisfies ExpensePageState} className={textLink} onClick={(e) => e.stopPropagation()}>
           {number}
         </Link>
       ) : (
