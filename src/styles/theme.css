@@ -195,7 +195,13 @@
 
 /* ---------- 3. Base ---------- */
 @layer base {
-  html { font-family: var(--font-sans); }
+  /* The scrollbar's space is always kept, so pages don't shift sideways when a scrollbar appears or disappears. */
+  html { font-family: var(--font-sans); scrollbar-gutter: stable; }
+  /* While a modal or drawer locks the page (react-remove-scroll), the gutter goes and the body gets a margin of exactly the
+     scrollbar's width instead (--scrollbar-width, set by lib/scrollbarWidth.ts; the lock's own margin is 0 on short pages): nothing
+     moves, and the scrim and drawers reach the window's edge. */
+  html:has(> body[data-scroll-locked]) { scrollbar-gutter: auto; }
+  body[data-scroll-locked] { margin-right: var(--scrollbar-width, 0px) !important; }
   body {
     margin: 0;
     background: var(--bg);

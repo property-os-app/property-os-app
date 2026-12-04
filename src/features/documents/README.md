@@ -1,9 +1,9 @@
 # src/features/documents
 
-Files (PDF, images, Word, Excel, OpenDocument, CSV, text; max 20 MB) attached to one lease, tenant, unit, property or payment: the shared Documents panel used by the lease page, the tenant and unit pages, the property page and a payment's files drawer. Also the multipart helpers the property photo uses.
+Files (PDF, images, Word, Excel, OpenDocument, CSV, text; max 20 MB) attached to one lease, tenant, unit, property, payment or expense: the shared Documents panel used by the lease page, the tenant and unit pages, the property page and a payment's files drawer. An expense's files use the same hooks and upload / delete dialogs from `features/expenses/ExpenseDocuments`. Also the multipart helpers the property photo uses.
 
 ## categories.ts
-- `categoryOptions(categories, owner)`: that owner type's list in the API order (`leases` → `lease`, ...); `[]` while loading.
+- `categoryOptions(categories, owner)`: that owner type's list in the API order (`leases` → `lease`, `expenses` → `expense`, ...); `[]` while loading.
 - `categoryLabel(categories, owner, value)`: the label from that owner type's own list (INSPECTION is "Other inspection" on leases, "Inspection" on units); while loading or for an unknown value, `fallbackCategoryLabel`. Never blank.
 - `fallbackCategoryLabel(value)`: readable text from a value (`readableValue` in lib/labels) (`OLD_LEASE` → "Old lease").
 
@@ -14,7 +14,7 @@ Files (PDF, images, Word, Excel, OpenDocument, CSV, text; max 20 MB) attached to
 - `useDocumentCategories()`: GET /documents/categories (`{ lease, tenant, unit, property, payment }`, each `{ value, label }[]` in display order). Static data, so fetched once per session (`staleTime`/`gcTime` Infinity). Used by the upload form and the list.
 - `useDocuments(target)`: GET /{owner}/:id/documents (a payment's: /leases/:id/payments/:paymentId/documents), newest first. 404 when the record is out of scope (a manager on a tenant they can't see). A lease's list is asked with `includePayments=true` (its payments' files, with `paymentId`), a unit's also with `includeLeases=true` (its leases' documents, each with its `source`).
 - `useUploadDocument()`: POST to the same path with a `documentForm` body (`{ target, form }`); refreshes that list.
-- `useDeleteDocument()`: DELETE on the same path (`{ target, docId }`); refreshes that list. A lease's change (upload too) also refreshes the units' lists; a payment's also its lease's list and the ledger (`documentCount`).
+- `useDeleteDocument()`: DELETE on the same path (`{ target, docId }`); refreshes that list. A lease's change (upload too) also refreshes the units' lists; a payment's also its lease's list and the ledger (`documentCount`); an expense's also every expense query (`documentCount`).
 - `useDownloadDocument()`: GET /documents/:id/download on the click, then `window.location.assign(url)` (the signed link is an attachment, valid 5 minutes, never stored).
 - `useViewDocument()`: `{ docId, tab }`: GET /documents/:id/download?inline=true (via `showInTab`), then points the already-open tab at the link (PDF viewer or image). On failure the tab is closed and the error goes to `onError`. Never stored.
 - `uploadErrorText(err, rule)`: the property photo's errors: 413 becomes "File too large (max 5 MB)."; others keep the backend message.

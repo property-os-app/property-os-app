@@ -22,6 +22,8 @@ export interface Property {
   /** "YYYY-MM-DD" (date only). */
   acquisitionDate: string;
   description: string | null;
+  /** A whole year (e.g. 1998), or null when not set. */
+  yearBuilt: number | null;
   /** ISO timestamp. */
   createdAt: string;
   /** ISO timestamp. */
@@ -45,11 +47,14 @@ export interface PropertyCreateBody {
   propertyValue: number;
   acquisitionDate: string;
   description?: string;
+  /** A whole year from 1600 to this year + 5 (UTC). */
+  yearBuilt?: number;
   /** Create only; each must be an existing PROPERTY_MANAGER. */
   managerIds?: string[];
 }
 
-/** PATCH /properties/:id body: any subset. Only description may be null (clears it). managerIds is not accepted. */
-export type PropertyUpdateBody = Partial<Omit<PropertyCreateBody, "managerIds" | "description">> & {
+/** PATCH /properties/:id body: any subset. Only description and yearBuilt may be null (clears them). managerIds is not accepted. */
+export type PropertyUpdateBody = Partial<Omit<PropertyCreateBody, "managerIds" | "description" | "yearBuilt">> & {
   description?: string | null;
+  yearBuilt?: number | null;
 };

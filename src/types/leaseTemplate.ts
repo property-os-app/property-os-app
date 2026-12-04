@@ -57,9 +57,18 @@ export interface MergeField {
   /** Menu group, e.g. "Lease". */
   group: string;
   label: string;
-  /** The value previews print, e.g. "$1,200.00". */
+  /**
+   * text: inserted inside a sentence. block (only lease.additionalTerms): Markdown printed as its own paragraphs.
+   * pageBreak (only pageBreak): the next block starts a new PDF page. block and pageBreak go on their own line.
+   */
+  kind: MergeFieldKind;
+  /** true for kind block and pageBreak (kept for older editors; prefer kind). */
+  block: boolean;
+  /** The value previews print, e.g. "$1,200.00" (raw Markdown for a block field, "" for pageBreak). */
   sample: string;
 }
+
+export type MergeFieldKind = "text" | "block" | "pageBreak";
 
 /** POST /lease-templates body. Never send null on isDefault. */
 export interface LeaseTemplateCreateBody {

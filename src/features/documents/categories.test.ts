@@ -28,6 +28,11 @@ const CATEGORIES: DocumentCategories = {
     { value: "CHECK_IMAGE", label: "Check (photo / scan)" },
     { value: "OTHER", label: "Other" },
   ],
+  expense: [
+    { value: "INVOICE", label: "Invoice" },
+    { value: "PAYMENT_PROOF", label: "Payment slip / receipt" },
+    { value: "OTHER", label: "Other" },
+  ],
 };
 
 describe("categoryOptions", () => {

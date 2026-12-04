@@ -6,11 +6,12 @@ import { Button, Caption, Checkbox, CurrencyInput, Input, Select, Skeleton, Text
 import { FormField, InlineError, toast } from "@/components/molecules";
 import { Modal } from "@/components/organisms";
 import { applyServerError } from "@/lib/forms";
-import { centsToAmount, toCents } from "@/lib/format";
+import { centsToAmount, toCents, todayUTC } from "@/lib/format";
 import { labelOptions, plural, propertyTypeLabels } from "@/lib/labels";
 import { useAuth } from "@/features/auth/authContext";
 import { can } from "@/features/auth/permissions";
 import { useCreateProperty, useManagers, useUpdateProperty } from "@/features/properties/hooks";
+import { maxYearBuilt, MIN_YEAR_BUILT, yearBuiltError, yearBuiltValue } from "@/features/properties/yearBuilt";
 import type { Property, PropertyCreateBody, PropertyType, PropertyUpdateBody } from "@/types/property";
 
 const PROPERTY_TYPES = Object.keys(propertyTypeLabels) as [PropertyType, ...PropertyType[]];
@@ -21,7 +22,7 @@ const ZIP_RE = /^\d{5}(-\d{4})?$/;
 /** "Number of units" on create: the Add Unit chain opens this many times. */
 const MAX_UNIT_COUNT = 200;
 
-const FIELDS = ["name", "street", "city", "state", "zip", "propertyType", "propertyValue", "acquisitionDate", "description", "managerIds"] as const;
+const FIELDS = ["name", "street", "city", "state", "zip", "propertyType", "propertyValue", "acquisitionDate", "yearBuilt", "description", "managerIds"] as const;
 
 const required = (what: string) => z.string().trim().min(1, `Enter the ${what}.`);
 
@@ -30,6 +31,7 @@ const required = (what: string) => z.string().trim().min(1, `Enter the ${what}.`
  * In edit mode state and ZIP are checked only when changed, so older values in another format can still be saved.
  */
 function makeSchema(original?: Property) {
+  const today = todayUTC();
   const unchanged = (value: string, before: string | undefined) => before !== undefined && value === before;
   return z.object({
     name: required("name"),
@@ -47,6 +49,14 @@ function makeSchema(original?: Property) {
       .refine((v) => toCents(v) > 0, "Property value must be more than $0.")
       .refine((v) => toCents(v) <= MAX_VALUE_CENTS, "Property value can be at most $9,999,999,999.99."),
     acquisitionDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Enter the acquisition date."),
+    /** "" = not set; a whole year from 1600 to this UTC year + 5. */
+    yearBuilt: z
+      .string()
+      .superRefine((v, ctx) => {
+        const message = yearBuiltError(v, today);
+        if (message) ctx.addIssue({ code: "custom", message });
+      })
+      .transform(yearBuiltValue),
     description: z.string().trim(),
     managerIds: z.array(z.string()),
     // Create only, never sent to the API.
@@ -72,13 +82,14 @@ function defaults(p?: Property): FormInput {
     propertyValue: p ? centsToAmount(toCents(p.propertyValue)) : "",
     // "YYYY-MM-DD" in and out, kept as it is (never new Date()).
     acquisitionDate: p?.acquisitionDate ?? "",
+    yearBuilt: p?.yearBuilt != null ? String(p.yearBuilt) : "",
     description: p?.description ?? "",
     managerIds: [],
     unitCount: "",
   };
 }
 
-/** PATCH body with only the changed fields. description: null when the user cleared it. */
+/** PATCH body with only the changed fields. description and yearBuilt: null when the user cleared them. */
 function changedFields(v: FormOutput, p: Property): PropertyUpdateBody {
   const body: PropertyUpdateBody = {};
   if (v.name !== p.name) body.name = v.name;
@@ -89,6 +100,7 @@ function changedFields(v: FormOutput, p: Property): PropertyUpdateBody {
   if (v.propertyType !== p.propertyType) body.propertyType = v.propertyType;
   if (toCents(v.propertyValue) !== toCents(p.propertyValue)) body.propertyValue = v.propertyValue;
   if (v.acquisitionDate !== p.acquisitionDate) body.acquisitionDate = v.acquisitionDate;
+  if (v.yearBuilt !== (p.yearBuilt ?? null)) body.yearBuilt = v.yearBuilt;
   if (v.description !== (p.description ?? "")) body.description = v.description === "" ? null : v.description;
   return body;
 }
@@ -151,6 +163,7 @@ export function PropertyFormModal({ property, onClose, onCreated }: PropertyForm
           propertyType: v.propertyType,
           propertyValue: v.propertyValue,
           acquisitionDate: v.acquisitionDate,
+          ...(v.yearBuilt !== null ? { yearBuilt: v.yearBuilt } : {}),
           ...(v.description ? { description: v.description } : {}),
           ...(v.managerIds.length > 0 ? { managerIds: v.managerIds } : {}),
         };
@@ -221,6 +234,14 @@ export function PropertyFormModal({ property, onClose, onCreated }: PropertyForm
         </FormField>
         <FormField label="Acquisition date" htmlFor="pf-date" required error={errors.acquisitionDate?.message}>
           <Input id="pf-date" type="date" {...register("acquisitionDate")} />
+        </FormField>
+        <FormField
+          label="Year built"
+          htmlFor="pf-year"
+          error={errors.yearBuilt?.message}
+          help={`Optional. ${MIN_YEAR_BUILT} to ${maxYearBuilt(todayUTC())}.`}
+        >
+          <Input id="pf-year" inputMode="numeric" maxLength={4} placeholder="e.g. 1998" autoComplete="off" {...register("yearBuilt")} />
         </FormField>
         {showUnitCount && (
           <FormField

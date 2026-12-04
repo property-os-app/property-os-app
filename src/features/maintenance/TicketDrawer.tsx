@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
-import { useNavigate } from "react-router";
+import { expensePath, type ExpensePageState } from "@/features/expenses/origin";
+import { Link, useNavigate } from "react-router";
 import { CheckCircle2, CirclePlus, Play, UserPlus, Wrench, XCircle } from "lucide-react";
 import { Button, Caption, Dash, H3, Skeleton, Small } from "@/components/atoms";
 import { Card, EmptyState, InlineError, KebabMenu, KeyValueList, TimelineItem, type TimelineTone } from "@/components/molecules";
@@ -14,6 +15,7 @@ import { actionLabel, allowedKinds, ticketMenuItems, type OnTicketAction } from 
 import { PriorityBadge, TicketExpenseBadge, TicketStatusBadges } from "@/features/maintenance/TicketParts";
 import { locationLabel, slaText, ticketNo, timestampText } from "@/features/maintenance/ticketText";
 import { useTradeLabel } from "@/features/vendors/hooks";
+import { vendorPath, type VendorPageState } from "@/features/vendors/origin";
 import type { MaintenanceTicket } from "@/types/maintenance";
 import { unitLabel } from "@/lib/labels";
 
@@ -115,7 +117,13 @@ export function TicketDrawer({ id, placeholder, onAction, onClose }: TicketDrawe
                   label: "Assignee",
                   value: t.vendor ? (
                     <span>
-                      {t.vendor.name}
+                      <Link
+                        to={vendorPath(t.vendor.id)}
+                        state={{ from: "ticket", ticket: { id: t.id, number: t.ticketNumber } } satisfies VendorPageState}
+                        className={cn("font-semibold text-success hover:underline", linkFocus)}
+                      >
+                        {t.vendor.name}
+                      </Link>
                       <Caption className="block">{tradeLabel(t.vendor.trade)}</Caption>
                     </span>
                   ) : (
@@ -152,7 +160,7 @@ export function TicketDrawer({ id, placeholder, onAction, onClose }: TicketDrawe
                   <li key={e.id}>
                     <button
                       type="button"
-                      onClick={() => void navigate(`/expenses?expense=${encodeURIComponent(e.id)}`)}
+                      onClick={() => void navigate(expensePath(e.id), { state: { from: "ticket", ticket: { id: t.id, number: t.ticketNumber } } satisfies ExpensePageState })}
                       className={cn("flex w-full flex-wrap items-center gap-x-3 gap-y-1 py-2.5 text-left hover:bg-surface-3 max-md:min-h-11", linkFocus)}
                     >
                       <span className="font-semibold text-success">{e.expenseNumber}</span>

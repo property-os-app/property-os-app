@@ -1,7 +1,7 @@
 import { useCallback, useMemo, useState, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useSearchParams } from "react-router";
-import { Button, Dash, Skeleton } from "@/components/atoms";
+import { Button, Dash, Skeleton, Small } from "@/components/atoms";
 import { KpiCard, SegmentedControl, toast } from "@/components/molecules";
 import { PageHeader, Pagination } from "@/components/organisms";
 import { errorText } from "@/lib/api";
@@ -30,6 +30,7 @@ import {
   depositAppliedNote,
   depositsHeldNote,
   isPastMonth,
+  leaseCountText,
   monthFromParam,
   owingCount,
   paymentTargets,
@@ -46,6 +47,7 @@ import { FilterGroup, SortSelect, type SortOption } from "@/features/shared/Mobi
 import { useListView } from "@/features/shared/listView";
 import { downloadMonthCsv, monthCsvFilename } from "@/features/rent-roll/monthCsv";
 import { RentRollHeader, RentRollKpiRow } from "@/features/rent-roll/RentRollHeader";
+import { MonthStatusFilter } from "@/features/rent-roll/MonthStatusFilter";
 import { ViewToggle } from "@/features/shared/ViewToggle";
 import { NoProperties } from "@/features/shared/NoProperties";
 import type { RentRollRow } from "@/types/rentRoll";
@@ -213,18 +215,15 @@ export function RentRollMonthView() {
     downloadMonthCsv(rentRoll.data, scopeName);
     toast.success(`Downloaded ${monthCsvFilename(rentRoll.data.month, scopeName)}`);
   };
+  const statusSegments = STATUS_FILTERS.filter((s) => s !== "UPCOMING" || counts.UPCOMING > 0 || table.filters.status === "UPCOMING").map((s) => ({
+    value: s,
+    label: s === "all" ? "All" : s === "UPCOMING" ? "Upcoming" : rentStatusLabels[s],
+    count: counts[s],
+  }));
+  const setStatus = (v: StatusFilter) => table.setFilter("status", v);
+  // Phones: the segments in the Filters sheet (wrapping).
   const statusControl = (
-    <SegmentedControl<StatusFilter>
-      aria-label="Rent status"
-      value={table.filters.status}
-      onChange={(v) => table.setFilter("status", v)}
-      segments={STATUS_FILTERS.filter((s) => s !== "UPCOMING" || counts.UPCOMING > 0 || table.filters.status === "UPCOMING").map((s) => ({
-        value: s,
-        label: s === "all" ? "All" : s === "UPCOMING" ? "Upcoming" : rentStatusLabels[s],
-        count: counts[s],
-      }))}
-      className="max-w-full flex-wrap"
-    />
+    <SegmentedControl<StatusFilter> aria-label="Rent status" value={table.filters.status} onChange={setStatus} segments={statusSegments} className="max-w-full flex-wrap" />
   );
 
   if (properties.data?.length === 0) {
@@ -258,15 +257,7 @@ export function RentRollMonthView() {
         }}
         recordPayment={canPay ? { onClick: () => setPayment({}), disabled: allRows.length === 0 } : undefined}
         search={{ value: table.search, onChange: table.setSearch }}
-        controls={
-          <>
-            {statusControl}
-            <div className="ml-auto flex items-center gap-3">
-              {cards && <SortSelect compact id="rent-roll-sort-desktop" sort={table.sort} onSortChange={table.setSort} options={sortOptions} />}
-              <ViewToggle value={view} onChange={setView} />
-            </div>
-          </>
-        }
+        controls={<MonthStatusFilter value={table.filters.status} onChange={setStatus} segments={statusSegments} />}
         filters={{
           count: table.activeFilterCount,
           resultCount: ready ? table.total : undefined,
@@ -312,6 +303,19 @@ export function RentRollMonthView() {
           note={ready ? depositsHeldNote(summary?.petDepositsHeld, summary?.activeDepositCount ?? 0, isCurrent) : undefined}
         />
       </RentRollKpiRow>
+
+      {/* List bar: the count on the left; Sort (Cards view) and Cards / Table on the right. Phones: the count only (always cards). */}
+      <div className="flex min-h-10 flex-wrap items-center gap-3">
+        <Small className="text-text-secondary" aria-live="polite">
+          {ready ? leaseCountText(table.total, allRows.length) : rentRoll.isError ? null : <Skeleton className="h-4 w-20" />}
+        </Small>
+        {!isMobile && (
+          <div className="ml-auto flex items-center gap-3">
+            {cards && <SortSelect compact id="rent-roll-sort-desktop" sort={table.sort} onSortChange={table.setSort} options={sortOptions} />}
+            <ViewToggle value={view} onChange={setView} />
+          </div>
+        )}
+      </div>
 
       <div id={table.listId} className="scroll-mt-24">
         <RentRollTable

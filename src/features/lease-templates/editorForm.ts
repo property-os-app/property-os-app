@@ -67,10 +67,10 @@ export const TEMPLATE_SERVER_FIELDS = ["name", "description", "defaultTermMonths
 
 /**
  * The field a backend message that doesn't start with a field name belongs to: the duplicate name 409 goes under Name,
- * unknown merge fields and HTML under the text. null = show it at the top.
+ * unknown merge fields, HTML and a block field or page break off its own line under the text. null = show it at the top.
  */
 export function templateErrorField(message: string): EditorField | null {
   if (/^A lease template named .* already exists/.test(message)) return "name";
-  if (message.startsWith("Unknown merge fields") || message.includes("cannot contain HTML")) return "body";
+  if (message.startsWith("Unknown merge fields") || message.includes("cannot contain HTML") || message.includes("must be on its own line")) return "body";
   return null;
 }

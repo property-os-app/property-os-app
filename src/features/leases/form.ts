@@ -20,6 +20,10 @@ const SIGNATURES = Object.keys(signatureStatusLabels) as [SignatureStatus, ...Si
 const MAX_MONEY_CENTS = 999_999_999_999;
 /** lateFeeGraceDays: integer 0 to 2,147,483,647. */
 const MAX_GRACE_DAYS = 2_147_483_647;
+/** additionalTerms: at most 20,000 characters after trimming. */
+export const MAX_ADDITIONAL_TERMS = 20_000;
+/** A merge tag ("{{ key }}"), which the backend refuses in additionalTerms. "{{}}" is plain text. */
+const MERGE_TAG = /\{\{[^{}]*\S[^{}]*\}\}/;
 
 const money = (label: string) =>
   z.union([z.number(), z.literal("")]).refine((v) => v === "" || toCents(v) <= MAX_MONEY_CENTS, `${label} can be at most $9,999,999,999.99.`);
@@ -60,6 +64,12 @@ export const schema = z
     tags: z.array(z.string()).max(MAX_TAGS, `A lease can have at most ${MAX_TAGS} tags.`),
     signatureStatus: z.enum(SIGNATURES),
     notes: z.string().trim(),
+    /** Markdown; "" = none. */
+    additionalTerms: z
+      .string()
+      .trim()
+      .max(MAX_ADDITIONAL_TERMS, "Additional terms can be at most 20,000 characters.")
+      .refine((v) => !MERGE_TAG.test(v), "Additional terms can't contain {{ }} fields. Type the values instead."),
   })
   .superRefine((v, ctx) => {
     // The backend checks this on every status (create, edit, activate); the form catches it first.
@@ -75,7 +85,7 @@ export type FieldName = keyof FormInput;
 /** The fields each step shows (Continue validates only these). */
 export const STEP_FIELDS: FieldName[][] = [
   ["propertyId", "unitId", "primaryTenantId", "coTenantIds"],
-  ["templateId", "startDate", "endDate", "rent", "paymentFrequency", "rentDueDay", "lateFeeAmount", "lateFeeGraceDays", "autoRenew"],
+  ["templateId", "additionalTerms", "startDate", "endDate", "rent", "paymentFrequency", "rentDueDay", "lateFeeAmount", "lateFeeGraceDays", "autoRenew"],
   ["deposit", "petDeposit", "tags", "signatureStatus", "notes"],
   [],
 ];
@@ -86,6 +96,7 @@ export const SERVER_FIELDS = [
   "primaryTenantId",
   "coTenantIds",
   "templateId",
+  "additionalTerms",
   "startDate",
   "endDate",
   "rent",
@@ -149,6 +160,7 @@ export function defaults({ lease, unit, propertyId, tenantId }: WizardPresets): 
       tags: lease.tags,
       signatureStatus: lease.signatureStatus,
       notes: lease.notes ?? "",
+      additionalTerms: lease.additionalTerms ?? "",
     };
   }
   return {
@@ -173,6 +185,7 @@ export function defaults({ lease, unit, propertyId, tenantId }: WizardPresets): 
     tags: [],
     signatureStatus: "NOT_SENT",
     notes: "",
+    additionalTerms: "",
   };
 }
 
@@ -209,7 +222,19 @@ export function createBody(v: FormOutput, activate: boolean): LeaseCreateBody {
     ...(v.rentDueDay !== null ? { rentDueDay: v.rentDueDay } : {}),
     ...(v.notes ? { notes: v.notes } : {}),
     ...(v.templateId ? { templateId: v.templateId } : {}),
+    ...(v.additionalTerms ? { additionalTerms: v.additionalTerms } : {}),
   };
+}
+
+/**
+ * Why the lease's additional terms can't change now, or null when they can (rules.md, Leases: DRAFT and ACTIVE, also while
+ * PENDING; never while the STORED signature status is SIGNED; never ENDED / TERMINATED). A new lease: null.
+ */
+export function additionalTermsLock(lease: Lease | undefined): string | null {
+  if (!lease) return null;
+  if (isClosed(lease)) return "This lease is closed, so its additional terms can't change.";
+  if (lease.signatureStatus === "SIGNED") return "Signed leases keep their additional terms. To change them, set E-signature to Not sent or Pending, save, then edit again.";
+  return null;
 }
 
 const sameIds = (a: string[], b: string[]) => a.length === b.length && a.every((id) => b.includes(id));
@@ -219,6 +244,8 @@ const sameIds = (a: string[], b: string[]) => a.length === b.length && a.every((
  * the pinned version anyway); cleared = null. Never on ENDED / TERMINATED.
  * ENDED / TERMINATED: only tags and notes (the deposits are locked). ACTIVE: never unitId, never null for dates, rent, deposit, rentDueDay
  * or the primary tenant. DRAFT: everything, cleared fields become null. Tenants only when they changed.
+ * additionalTerms: only when it changed, cleared = null; never while locked (additionalTermsLock) or when `lease` has no
+ * additionalTerms (a GET /leases row: the old value is unknown).
  */
 export function updateBody(v: FormOutput, lease: Lease): LeaseUpdateBody {
   const body: LeaseUpdateBody = {};
@@ -236,6 +263,9 @@ export function updateBody(v: FormOutput, lease: Lease): LeaseUpdateBody {
 
   if (draft && v.unitId !== lease.unitId) body.unitId = v.unitId;
   if (v.templateId !== (lease.template?.id ?? "")) body.templateId = v.templateId || null;
+  if (lease.additionalTerms !== undefined && !additionalTermsLock(lease) && v.additionalTerms !== (lease.additionalTerms ?? "").trim()) {
+    body.additionalTerms = v.additionalTerms || null;
+  }
 
   clearable(v.primaryTenantId || null, primaryTenant(lease)?.id ?? null, (x) => (body.primaryTenantId = x));
   if (!sameIds(v.coTenantIds, coTenants(lease).map((t) => t.id))) body.coTenantIds = v.coTenantIds;
@@ -272,7 +302,7 @@ export function serverErrorStep(err: unknown, current: number): number {
     if (field) return stepOf(field);
     if (m.includes("overlapping")) return 1;
     // "Lease template … not found / is archived", "Lease … is signed; its template can't be changed": the picker is on Terms.
-    if (m.startsWith("Lease template") || m.includes("its template")) return 1;
+    if (m.startsWith("Lease template") || m.includes("its template") || m.includes("its additional terms")) return 1;
     const fields = parseLeaseFieldsMessage(m);
     if (fields?.kind === "missing") return 3;
     if (fields && fields.fields.length > 0) return stepOf(fields.fields[0]);

@@ -1,12 +1,12 @@
 import { useState, type ReactNode } from "react";
 import { AlarmClock, PawPrint, Pencil, Plus, ShieldCheck, Wallet } from "lucide-react";
-import { Button, Dash, H3, Num, Select, Small, Tag } from "@/components/atoms";
+import { Button, Caption, Dash, H3, Num, Select, Skeleton, Small, Tag } from "@/components/atoms";
 import { Card, CardHeader, IconTile, IconTileGrid, InlineError, SectionCard, StatusBadge, toast } from "@/components/molecules";
 import { formatCurrency, toCents } from "@/lib/format";
 import { labelOptions, signatureStatusLabels } from "@/lib/labels";
 import { DepositCard } from "@/features/deposits/DepositCard";
 import { depositBadge, leaseDepositTotal } from "@/features/deposits/endPreview";
-import type { FieldName } from "@/features/leases/form";
+import { additionalTermsLock, type FieldName } from "@/features/leases/form";
 import { leaseErrorText, useUpdateLease } from "@/features/leases/hooks";
 import { LeaseCard } from "@/features/leases/LeaseCard";
 import { LeaseholdersCard } from "@/features/leases/LeaseholdersCard";
@@ -49,6 +49,7 @@ export function DetailsTab({ lease, canEdit, onEdit, onOpenDocuments, canSettle,
           <DepositCard lease={lease} canSettle={canSettle} canUpload={canEdit} onOpenDocuments={onOpenDocuments} onShowPayment={onShowPayment} focus={focusDeposit} />
         )}
         <LeaseCard lease={lease} canEdit={canEdit} onOpenDocuments={onOpenDocuments} />
+        <AdditionalTermsCard lease={lease} canEdit={canEdit} onEdit={() => onEdit("additionalTerms")} />
         <LeaseholdersCard lease={lease} />
         <NotesCard notes={lease.notes} onEdit={canEdit ? () => onEdit("notes") : undefined} />
       </div>
@@ -119,6 +120,44 @@ function FinancialsCard({ lease, onEdit }: { lease: Lease; onEdit?: () => void }
         )}
       </IconTileGrid>
     </SectionCard>
+  );
+}
+
+/**
+ * "Additional terms": the lease's own clauses in a soft box (line breaks kept), with the note on where they print. With
+ * lease.edit and while they can change (DRAFT / ACTIVE, not signed): Edit, or "Add additional terms" when empty. Hidden when
+ * empty and they can't be added; locked ones show why.
+ */
+function AdditionalTermsCard({ lease, canEdit, onEdit }: { lease: Lease; canEdit: boolean; onEdit: () => void }) {
+  const terms = lease.additionalTerms;
+  const lock = additionalTermsLock(lease);
+  const editable = canEdit && lock === null;
+  if (!terms && terms !== undefined && !editable) return null;
+  return (
+    <Card>
+      <CardHeader
+        title={<H3>Additional terms</H3>}
+        action={
+          editable &&
+          terms !== undefined && (
+            <HeaderButton icon={terms ? pencil : <Plus size={14} strokeWidth={1.5} />} onClick={onEdit}>
+              {terms ? "Edit" : "Add additional terms"}
+            </HeaderButton>
+          )
+        }
+      />
+      {terms === undefined ? (
+        <Skeleton className="h-16 w-full" />
+      ) : terms ? (
+        <div className="rounded-control bg-surface-2 p-4 break-words whitespace-pre-wrap text-text-primary">{terms}</div>
+      ) : (
+        <Small>No additional terms yet.</Small>
+      )}
+      <Caption className="mt-3 block">
+        Printed in the lease document where the template has {"{{ lease.additionalTerms }}"}; single line breaks are kept.
+      </Caption>
+      {canEdit && lock && terms && <Caption className="mt-1 block">{lock}</Caption>}
+    </Card>
   );
 }
 

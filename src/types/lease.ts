@@ -64,6 +64,11 @@ export interface Lease {
   isHistorical: boolean;
   tags: string[];
   notes: string | null;
+  /**
+   * Markdown printed where the template has {{ lease.additionalTerms }} (single line breaks kept); null = none.
+   * Only in the detail (GET /leases/:id) and lease write responses: undefined on GET /leases rows.
+   */
+  additionalTerms?: string | null;
   /** The pinned lease template version; null when the lease has no template. */
   templateVersionId: string | null;
   createdById: string;
@@ -84,6 +89,14 @@ export interface Lease {
   balance: string;
   /** "YYYY-MM-DD" or null. */
   oldestUnpaidDueDate: string | null;
+  /** Calculated on read, never stored, never blocks a save; [] when none. Show `message`; switch on `code`. */
+  warnings: LeaseWarning[];
+}
+
+/** A non-blocking lease warning. Today the only code is TOTAL_DEPOSIT_EXCEEDS_RENT (New York deposit cap). */
+export interface LeaseWarning {
+  code: string;
+  message: string;
 }
 
 /**
@@ -110,6 +123,8 @@ export interface LeaseCreateBody {
   coTenantIds?: string[];
   /** A template that exists and isn't archived; the lease pins its current version. Never null on create. */
   templateId?: string;
+  /** Trimmed, max 20,000 chars; no {{ }} merge tags and no HTML. */
+  additionalTerms?: string;
 }
 
 /**
@@ -118,7 +133,7 @@ export interface LeaseCreateBody {
  * null on any other field gives 400 "<field> cannot be null; omit it to leave it unchanged".
  */
 export type LeaseUpdateBody = Partial<
-  Omit<LeaseCreateBody, "status" | "startDate" | "endDate" | "rent" | "deposit" | "petDeposit" | "rentDueDay" | "notes" | "primaryTenantId" | "templateId">
+  Omit<LeaseCreateBody, "status" | "startDate" | "endDate" | "rent" | "deposit" | "petDeposit" | "rentDueDay" | "notes" | "primaryTenantId" | "templateId" | "additionalTerms">
 > & {
   startDate?: string | null;
   endDate?: string | null;
@@ -131,6 +146,8 @@ export type LeaseUpdateBody = Partial<
   primaryTenantId?: string | null;
   /** A different id re-pins to its current version; the same id changes nothing; null removes it. 409 while SIGNED. */
   templateId?: string | null;
+  /** Compared as trimmed text; null or "" clears it. DRAFT and ACTIVE only; 409 while the stored signatureStatus is SIGNED. */
+  additionalTerms?: string | null;
   /** Corrects the day an ENDED / TERMINATED lease ended (start date to UTC today; never null). 409 on any other, history-only or cancelled lease. */
   endedOn?: string;
 };

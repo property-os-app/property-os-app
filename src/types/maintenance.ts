@@ -105,8 +105,11 @@ export interface TicketSummary {
   pastSlaCount: number;
   /** Resolved in [from, to]; averageDays 1 decimal, null when none. */
   resolution: { resolvedCount: number; averageDays: number | null };
-  /** total and averageMonthly: APPROVED, non-voided linked expenses in range; pending: any date. */
-  cost: { total: string; averageMonthly: string; pending: { count: number; total: string } };
+  /**
+   * total: APPROVED, non-voided linked expenses in range; averageMonthly (null when averageMonths is 0) and averageMonths as in the
+   * expense summary (months up to today); pending: any date.
+   */
+  cost: { total: string; averageMonthly: string | null; averageMonths: number; pending: { count: number; total: string } };
 }
 
 /** GET /maintenance-tickets query. Booleans go as "true". (A type alias, so it fits apiFetch's `query`.) */

@@ -1,6 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   billingKind,
+  cardMoneyNote,
+  leaseCountText,
+  rowBalanceTone,
   collectionBreakdown,
   collectionNote,
   depositAppliedNote,
@@ -63,6 +66,7 @@ function makeLease(over: Partial<Lease> = {}): Lease {
     endingSoon: false,
     balance: "0.00",
     oldestUnpaidDueDate: null,
+    warnings: [],
     ...over,
   };
 }
@@ -384,5 +388,72 @@ describe("deposit notes", () => {
     expect(depositsHeldNote("300.00", 4, true)).toBe("incl. $300.00 pet · 4 leases");
     expect(depositsHeldNote("0.00", 1, true)).toBe("1 lease");
     expect(depositsHeldNote("0.00", 2, false)).toBe("2 leases, as of today");
+  });
+});
+
+describe("cardMoneyNote (the card's third line)", () => {
+  it("no line in the normal fully-paid case", () => {
+    expect(cardMoneyNote(makeRow({ charged: "2950.00", paid: "2950.00", rentPaid: "2950.00", balance: "0.00", status: "PAID" }))).toBeNull();
+    // Nothing billed, nothing paid.
+    expect(cardMoneyNote(makeRow({ charged: "0.00", paid: "0.00", rentPaid: "0.00", balance: "0.00", status: "NOT_BILLED" }))).toBeNull();
+  });
+
+  it("rent not fully paid: Rent paid $Y of $X", () => {
+    expect(cardMoneyNote(makeRow({ charged: "2950.00", paid: "1000.00", rentPaid: "1000.00" }))).toBe("Rent paid $1,000.00 of $2,950.00");
+    expect(cardMoneyNote(makeRow({ charged: "1000.00", paid: "0.00", rentPaid: "0.00" }))).toBe("Rent paid $0.00 of $1,000.00");
+  });
+
+  it("part of the cash paid earlier months", () => {
+    // 900 owed from before, 1200 charged, 2100 paid: 900 to earlier months, all rent paid.
+    expect(cardMoneyNote(makeRow({ openingBalance: "900.00", charged: "1200.00", paid: "2100.00", rentPaid: "1200.00" }))).toBe(
+      "Includes $900.00 toward earlier months",
+    );
+    // 900 owed, 1200 charged, 1500 paid: 900 earlier, 600 of the rent.
+    expect(cardMoneyNote(makeRow({ openingBalance: "900.00", charged: "1200.00", paid: "1500.00", rentPaid: "600.00" }))).toBe(
+      "Rent paid $600.00 of $1,200.00 · Includes $900.00 toward earlier months",
+    );
+  });
+
+  it("paid in advance (credit), with earlier months", () => {
+    expect(cardMoneyNote(makeRow({ charged: "1000.00", paid: "1200.00", rentPaid: "1000.00" }))).toBe("Includes $200.00 paid in advance");
+    expect(cardMoneyNote(makeRow({ openingBalance: "100.00", charged: "1000.00", paid: "1300.00", rentPaid: "1000.00" }))).toBe(
+      "Includes $100.00 toward earlier months and $200.00 paid in advance",
+    );
+  });
+
+  it("covered by an earlier credit", () => {
+    expect(cardMoneyNote(makeRow({ openingBalance: "-1000.00", charged: "1000.00", paid: "0.00", rentPaid: "1000.00", status: "PAID" }))).toBe(
+      "$1,000.00 covered by earlier credit",
+    );
+    expect(cardMoneyNote(makeRow({ openingBalance: "-300.00", charged: "1000.00", paid: "700.00", rentPaid: "1000.00", status: "PAID" }))).toBe(
+      "$300.00 covered by earlier credit",
+    );
+  });
+
+  it("paid after the month (a later payment counts toward rentPaid)", () => {
+    expect(cardMoneyNote(makeRow({ charged: "1000.00", paid: "0.00", rentPaid: "1000.00", status: "OVERDUE" }))).toBe("$1,000.00 paid after this month");
+  });
+});
+
+describe("leaseCountText (list bar)", () => {
+  it("all shown: '20 leases'", () => {
+    expect(leaseCountText(20, 20)).toBe("20 leases");
+    expect(leaseCountText(1, 1)).toBe("1 lease");
+    expect(leaseCountText(0, 0)).toBe("0 leases");
+  });
+  it("filtered: '5 of 20 leases'", () => {
+    expect(leaseCountText(5, 20)).toBe("5 of 20 leases");
+    expect(leaseCountText(0, 1)).toBe("0 of 1 lease");
+    expect(leaseCountText(1200, 1500)).toBe("1,200 of 1,500 leases");
+  });
+});
+
+describe("rowBalanceTone (shared balance colours)", () => {
+  it("green at $0 or credit, orange owed not due, red overdue", () => {
+    expect(rowBalanceTone(makeRow({ balance: "0.00", status: "PAID" }))).toBe("success");
+    expect(rowBalanceTone(makeRow({ balance: "-50.00", status: "PAID" }))).toBe("success");
+    expect(rowBalanceTone(makeRow({ balance: "1000.00", status: "UNPAID", oldestUnpaidDueDate: "2026-12-01" }))).toBe("warning");
+    expect(rowBalanceTone(makeRow({ balance: "400.00", status: "PARTIAL" }))).toBe("warning");
+    expect(rowBalanceTone(makeRow({ balance: "1000.00", status: "OVERDUE", oldestUnpaidDueDate: "2026-10-01" }))).toBe("danger");
   });
 });

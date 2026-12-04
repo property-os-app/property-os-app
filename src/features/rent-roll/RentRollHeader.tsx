@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { Calendar, ChevronLeft, ChevronRight, Download, Plus } from "lucide-react";
+import { Download, Plus } from "lucide-react";
 import { Button, Select } from "@/components/atoms";
 import { FormField, SearchInput, SegmentedControl } from "@/components/molecules";
 import { KpiRow, PageHeader, Toolbar } from "@/components/organisms";
@@ -10,57 +10,7 @@ import { RentRollViewSwitch } from "@/features/rent-roll/RentRollViewSwitch";
 import { rowsByLabels, type RentRollView } from "@/features/rent-roll/yearStats";
 import { useScope } from "@/features/scope/scopeContext";
 import { MobileFilters } from "@/features/shared/MobileFilters";
-
-export interface PeriodPickerProps {
-  /** "November 2026" or "2026". */
-  label: string;
-  /** "month" or "year": used in the arrows' names and the button's tooltip. */
-  unit: "month" | "year";
-  isCurrent: boolean;
-  onPrev: () => void;
-  onNext: () => void;
-  onCurrent: () => void;
-  prevDisabled?: boolean;
-  nextDisabled?: boolean;
-}
-
-/**
- * ‹ label › with the middle button back to the current period. The middle button has a fixed minimum width (fits
- * "September 2026"), so a month and a year take the same space and nothing moves when the view changes.
- */
-export function PeriodPicker({ label, unit, isCurrent, onPrev, onNext, onCurrent, prevDisabled, nextDisabled }: PeriodPickerProps) {
-  const isMobile = useIsMobile();
-  return (
-    <div className={cn("flex items-center gap-1", isMobile && "w-full")}>
-      <Button
-        variant="ghost"
-        iconOnly
-        className={cn(isMobile && "size-11")}
-        aria-label={`Previous ${unit}`}
-        disabled={prevDisabled}
-        icon={<ChevronLeft size={16} strokeWidth={1.5} />}
-        onClick={onPrev}
-      />
-      <Button
-        className={cn(isMobile ? "h-11 flex-1" : "min-w-44")}
-        icon={<Calendar size={16} strokeWidth={1.5} />}
-        title={isCurrent ? undefined : `Back to the current ${unit}`}
-        onClick={onCurrent}
-      >
-        {label}
-      </Button>
-      <Button
-        variant="ghost"
-        iconOnly
-        className={cn(isMobile && "size-11")}
-        aria-label={`Next ${unit}`}
-        disabled={nextDisabled}
-        icon={<ChevronRight size={16} strokeWidth={1.5} />}
-        onClick={onNext}
-      />
-    </div>
-  );
-}
+import { PeriodPicker, type PeriodPickerProps } from "@/features/shared/PeriodPicker";
 
 /** The Property select: the app-wide scope (useScope), "All properties" first. */
 export function RentRollPropertySelect({ id }: { id?: string }) {

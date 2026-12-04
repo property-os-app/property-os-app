@@ -23,11 +23,12 @@ export function useLeases(params: LeaseListParams = {}, options: { enabled?: boo
 }
 
 /** GET /leases/:id. `placeholder` (the list row) shows right away while the detail loads. 404 when gone or not visible. */
-export function useLease(id: string, placeholder?: Lease) {
+export function useLease(id: string, placeholder?: Lease, enabled = true) {
   return useQuery({
     queryKey: leaseKeys.detail(id),
     queryFn: ({ signal }) => apiFetch<Lease>(leasePath(id), { signal }),
     placeholderData: placeholder,
+    enabled,
   });
 }
 

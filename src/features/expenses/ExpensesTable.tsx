@@ -4,7 +4,7 @@ import { ListCard } from "@/components/molecules";
 import { CardList, DataTable, type Column, type DataTableProps } from "@/components/organisms";
 import { cn } from "@/lib/cn";
 import { formatCurrency, formatDate } from "@/lib/format";
-import { ExpenseAmount, ExpenseStatusBadges, ExpenseTicketLink } from "@/features/expenses/ExpenseParts";
+import { ExpenseAmount, ExpenseStatusBadges, ExpenseTicketLink, UnpaidBadge } from "@/features/expenses/ExpenseParts";
 import { propertyLine, propertyText } from "@/features/expenses/expenseText";
 import type { Expense, ExpenseList } from "@/types/expense";
 import { unitLabel } from "@/lib/labels";
@@ -13,7 +13,6 @@ type Props = Pick<DataTableProps<Expense>, "rows" | "state" | "sort" | "onSortCh
   /** "cards": the list cards in a grid (desktop Cards view); phones always get cards. */
   view: "table" | "cards";
   isMobile: boolean;
-  categoryLabel: (key: string) => string;
   /** Totals over every matching row (not just the page). */
   totals?: ExpenseList["totals"];
   /** True while the next page or filter loads (the old rows stay). */
@@ -22,8 +21,8 @@ type Props = Pick<DataTableProps<Expense>, "rows" | "state" | "sort" | "onSortCh
 };
 
 /** The description's second line: "EXP-2026-0001 · Repairs · Ace Plumbing" (no vendor: just the number and category). */
-function secondLine(e: Expense, categoryLabel: (key: string) => string): string {
-  return [e.expenseNumber, categoryLabel(e.category), e.vendor?.name].filter(Boolean).join(" · ");
+function secondLine(e: Expense): string {
+  return [e.expenseNumber, e.categoryLabel, e.vendor?.name].filter(Boolean).join(" · ");
 }
 
 /** "+ $1,840.00 pending (3)", or null with nothing pending. */
@@ -36,7 +35,7 @@ function pendingText(totals: ExpenseList["totals"]): string | null {
  * every matching row) and the pending amount beside it; or ListCards (phones, Cards view) with the same totals in a summary
  * card. Voided rows are muted and struck through. Expenses from a ticket link to it ("Ticket #1025"). A row or card opens the drawer.
  */
-export function ExpensesTable({ view, isMobile, categoryLabel, totals, updating, onOpen, ...props }: Props) {
+export function ExpensesTable({ view, isMobile, totals, updating, onOpen, ...props }: Props) {
   const columns = useMemo<Column<Expense>[]>(
     () => [
       { key: "date", header: "Date", sortable: true, cell: (e) => <span className={cn("whitespace-nowrap", e.voided && "text-text-muted")}>{formatDate(e.date)}</span> },
@@ -50,8 +49,8 @@ export function ExpensesTable({ view, isMobile, categoryLabel, totals, updating,
               {e.description}
             </div>
             <Caption className="flex max-w-56 items-center gap-1">
-              <span className="truncate" title={secondLine(e, categoryLabel)}>
-                {secondLine(e, categoryLabel)}
+              <span className="truncate" title={secondLine(e)}>
+                {secondLine(e)}
               </span>
               {e.maintenanceTicket && (
                 <>
@@ -76,9 +75,18 @@ export function ExpensesTable({ view, isMobile, categoryLabel, totals, updating,
         ),
       },
       { key: "amount", header: "Amount", align: "right", sortable: true, cell: (e) => <ExpenseAmount expense={e} className="font-semibold" /> },
-      { key: "status", header: "Status", cell: (e) => <ExpenseStatusBadges expense={e} /> },
+      {
+        key: "status",
+        header: "Status",
+        cell: (e) => (
+          <span className="inline-flex flex-wrap items-center gap-1.5">
+            <ExpenseStatusBadges expense={e} />
+            <UnpaidBadge expense={e} />
+          </span>
+        ),
+      },
     ],
-    [categoryLabel],
+    [],
   );
 
   const pending = totals ? pendingText(totals) : null;
@@ -114,12 +122,17 @@ export function ExpensesTable({ view, isMobile, categoryLabel, totals, updating,
             openLabel={`Open ${e.expenseNumber}`}
             title={e.description}
             subtitle={`${formatDate(e.date)} · ${propertyLine(e)}`}
-            badge={<ExpenseStatusBadges expense={e} />}
+            badge={
+              <span className="inline-flex flex-wrap items-center gap-1.5">
+                <ExpenseStatusBadges expense={e} />
+                <UnpaidBadge expense={e} />
+              </span>
+            }
             amount={{ label: "Amount", value: <ExpenseAmount expense={e} /> }}
             muted={e.voided}
             note={e.maintenanceTicket ? <ExpenseTicketLink expense={e} /> : undefined}
             facts={[
-              { label: "Category", value: categoryLabel(e.category) },
+              { label: "Category", value: e.categoryLabel },
               { label: "Vendor", value: e.vendor?.name ?? <Dash /> },
             ]}
           />

@@ -1,12 +1,14 @@
 import { toast } from "@/components/molecules";
 import { ConfirmDialog } from "@/components/organisms";
 import { errorText } from "@/lib/api";
-import { formatCurrency } from "@/lib/format";
+import { useAuth } from "@/features/auth/authContext";
+import { deleteConsequence } from "@/features/expenses/expenseText";
 import { useDeleteExpense } from "@/features/expenses/hooks";
 import type { Expense } from "@/types/expense";
 
-/** "Delete expense?" for a never-approved expense (allowedActions.delete). The backend's 403 / 409 shows inside. null keeps it closed. */
+/** "Delete expense?" (allowedActions.delete): the Owner any expense, a manager their own pending or rejected one. The backend's 403 / 409 shows inside. null keeps it closed. */
 export function ExpenseDeleteDialog({ expense, onClose, onDeleted }: { expense: Expense | null; onClose: () => void; onDeleted?: () => void }) {
+  const { me } = useAuth();
   const del = useDeleteExpense();
   return (
     <ConfirmDialog
@@ -18,7 +20,7 @@ export function ExpenseDeleteDialog({ expense, onClose, onDeleted }: { expense: 
         }
       }}
       title="Delete expense?"
-      consequence={expense ? `${expense.expenseNumber} (${expense.description}, ${formatCurrency(expense.amount)}) is removed. Only expenses that were never approved can be deleted.` : ""}
+      consequence={expense ? deleteConsequence(expense, me?.role === "OWNER") : ""}
       confirmLabel="Delete expense"
       destructive
       onConfirm={() => {

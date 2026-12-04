@@ -7,9 +7,10 @@ import { cn } from "@/lib/cn";
 import { centsToAmount, formatCurrency, toCents, type MoneyInput } from "@/lib/format";
 import { leaseStatusLabels, unitLabel } from "@/lib/labels";
 import { useIsMobile } from "@/lib/useIsMobile";
+import { balanceToneClass } from "@/features/leases/stats";
 import { BalanceText } from "@/features/ledger/LedgerParts";
 import { balanceText } from "@/features/ledger/balance";
-import { paidCaption, rowTotals, statusDate, type UpcomingRow } from "@/features/rent-roll/stats";
+import { cardMoneyNote, paidCaption, rowBalanceTone, rowTotals, statusDate, type UpcomingRow } from "@/features/rent-roll/stats";
 import { chargedLine } from "@/features/rent-roll/yearStats";
 import { MergedSortHeader } from "@/features/shared/MergedSortHeader";
 import type { RentRollRow } from "@/types/rentRoll";
@@ -60,6 +61,11 @@ function OwedTotal({ owedCents, creditCents }: { owedCents: number; creditCents:
       <Num className="whitespace-nowrap">Owed {formatCurrency(centsToAmount(owedCents))}</Num>
     </WithCaption>
   );
+}
+
+/** The row balance in the shared balance colour (green $0 / credit, orange owed not due, red overdue). */
+function RowBalance({ row }: { row: RentRollRow }) {
+  return <BalanceText value={row.balance} className={balanceToneClass[rowBalanceTone(row)]} />;
 }
 
 /** "Unit 4B · Maple Court · LSE-2026-001" (the property only when the list spans properties). */
@@ -115,12 +121,11 @@ export function RentRollTable({ cards, totalRows, showProperty, pastMonth, billi
             <Avatar name={r.primaryTenant?.fullName ?? "-"} size={24} />
             <span className="flex min-w-0 flex-col">
               <span className="flex items-center gap-2">
-                <span className={cn("truncate font-semibold", !r.primaryTenant && "text-text-muted")}>{r.primaryTenant?.fullName ?? "No tenant"}</span>
+                <span className={cn("break-words font-semibold", !r.primaryTenant && "text-text-muted")}>{r.primaryTenant?.fullName ?? "No tenant"}</span>
                 {r.leaseStatus !== "ACTIVE" && <Badge tone="neutral">{leaseStatusLabels[r.leaseStatus]}</Badge>}
               </span>
-              <Caption className="block max-w-44 truncate" title={unitText(r, showProperty)}>
-                {unitText(r, showProperty)}
-              </Caption>
+              {/* Wraps (max 240px) instead of being cut with "…". */}
+              <Caption className="block max-w-60 whitespace-normal break-words">{unitText(r, showProperty)}</Caption>
             </span>
           </span>
         ),
@@ -162,7 +167,7 @@ export function RentRollTable({ cards, totalRows, showProperty, pastMonth, billi
           </WithCaption>
         ),
       },
-      { key: "balance", header: "Balance", align: "right", sortable: true, cell: (r) => <BalanceText value={r.balance} overdue={r.status === "OVERDUE"} /> },
+      { key: "balance", header: "Balance", align: "right", sortable: true, cell: (r) => <RowBalance row={r} /> },
       {
         key: "status",
         header: "Status",
@@ -198,10 +203,10 @@ export function RentRollTable({ cards, totalRows, showProperty, pastMonth, billi
   const t = rowTotals(totalRows);
 
   if (isMobile || cards) {
-    const credits = t.creditCents > 0 ? `Credits ${formatCurrency(centsToAmount(t.creditCents))}` : undefined;
+    // No totals card: the KPI cards above already say it.
     return (
       <CardList
-        grid={!isMobile}
+        grid={isMobile ? false : "wide"}
         rows={props.rows}
         state={props.state}
         empty={props.empty}
@@ -209,25 +214,15 @@ export function RentRollTable({ cards, totalRows, showProperty, pastMonth, billi
         footer={props.footer}
         caption={props.caption ?? "Rent roll"}
         rowKey={(r) => r.leaseId}
-        summary={
-          <ListCard
-            className="bg-surface-2"
-            title="Totals"
-            subtitle={`${t.billed.toLocaleString("en-US")} billed`}
-            amount={{ label: "Owed", value: formatCurrency(centsToAmount(t.owedCents)), caption: credits }}
-            facts={[
-              { label: "Rent due", value: <Num>{formatCurrency(centsToAmount(t.chargedCents))}</Num> },
-              { label: "Paid", value: <Num className="text-success">{formatCurrency(centsToAmount(t.paidCents))}</Num> },
-            ]}
-          />
-        }
         renderCard={(r) => {
           const next = upcoming?.get(r.leaseId);
           const d = statusDate(r, pastMonth, billingLeadDays);
-          const paid = paidCaption(r);
           const name = r.primaryTenant?.fullName;
           return (
             <ListCard
+              wrap
+              factsAtBottom
+              className="h-full"
               onOpen={() => onOpen(r)}
               openLabel={`Open ledger for lease ${r.leaseNumber}${name ? `, ${name}` : ""}`}
               leading={<Avatar name={name ?? "-"} size={32} />}
@@ -242,26 +237,17 @@ export function RentRollTable({ cards, totalRows, showProperty, pastMonth, billi
               }
               amount={{
                 label: "Balance",
-                value: <BalanceText value={r.balance} overdue={r.status === "OVERDUE"} />,
+                value: <RowBalance row={r} />,
                 caption: !next && d.text ? <span className={cn(d.tone === "danger" && "font-semibold text-danger")}>{d.text}</span> : undefined,
               }}
               // The strip means one thing only: behind on rent.
               strip={r.status === "OVERDUE"}
+              // Two figures; the small line under them only when it adds something (cardMoneyNote), wrapping.
               facts={[
                 { label: "Rent due", value: <Num>{formatCurrency(r.charged)}</Num> },
-                {
-                  label: "Paid",
-                  value: (
-                    <span className="flex flex-col">
-                      <Num>{formatCurrency(r.paid)}</Num>
-                      {paid && <Caption className="truncate">{paid}</Caption>}
-                    </span>
-                  ),
-                },
-                // What was applied to this month's charges, whenever it was paid (`paid` above is the cash received in the month).
-                { label: "Rent paid", value: <Num>{`${formatCurrency(r.rentPaid)} of ${formatCurrency(r.charged)}`}</Num> },
-                ...(toCents(r.openingBalance) !== 0 ? [{ label: "Previous balance", value: <PreviousBalance value={r.openingBalance} /> }] : []),
+                { label: "Paid this month", value: <Num title={chargedLine(r)}>{formatCurrency(r.paid)}</Num> },
               ]}
+              note={cardMoneyNote(r) ?? undefined}
               actions={menu(r)}
             />
           );

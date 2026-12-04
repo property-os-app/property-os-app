@@ -36,6 +36,10 @@ export interface ListCardProps {
   renderLink?: (href: string, props: { className: string; "aria-label": string | undefined }) => React.ReactNode;
   /** No border or radius, for a divided list inside a card or drawer. */
   flat?: boolean;
+  /** Title, subtitle and fact values wrap instead of being cut with "…" (money that must always show in full). */
+  wrap?: boolean;
+  /** Facts and note sit at the bottom of the card, so they line up across a grid row of equal-height cards. */
+  factsAtBottom?: boolean;
   className?: string;
 }
 
@@ -50,7 +54,7 @@ function tip(node: React.ReactNode): string | undefined {
 }
 
 export function ListCard({
-  title, subtitle, leading, badge, facts, amount, note, strip, muted, actions, href, onOpen, openLabel, renderLink, flat, className,
+  title, subtitle, leading, badge, facts, amount, note, strip, muted, actions, href, onOpen, openLabel, renderLink, flat, wrap, factsAtBottom, className,
 }: ListCardProps) {
   const interactive = Boolean(href || onOpen);
   const overlay = cn("absolute inset-0", flat ? "focus-visible:focus-ring-tight focus-visible:[outline-offset:-2px]" : "rounded-card focus-visible:focus-ring");
@@ -72,8 +76,8 @@ export function ListCard({
       <div className={cn("pointer-events-none relative flex items-start gap-3", muted && "text-text-muted")}>
         {leading && <span className="shrink-0">{leading}</span>}
         <div className="min-w-0 flex-1">
-          <div className={cn("line-clamp-2 break-words font-semibold", muted ? "text-text-muted" : "text-text-primary")} title={tip(title)}>{title}</div>
-          {subtitle && <Small className="block truncate" title={tip(subtitle)}>{subtitle}</Small>}
+          <div className={cn(!wrap && "line-clamp-2", "break-words font-semibold", muted ? "text-text-muted" : "text-text-primary")} title={wrap ? undefined : tip(title)}>{title}</div>
+          {subtitle && <Small className={cn("block", wrap ? "break-words" : "truncate")} title={wrap ? undefined : tip(subtitle)}>{subtitle}</Small>}
           {badge && <div className="mt-2 flex flex-wrap items-center gap-1.5">{badge}</div>}
         </div>
         {amount && (
@@ -86,16 +90,16 @@ export function ListCard({
         {actions && <div className="pointer-events-auto relative -my-2 -mr-2 shrink-0">{actions}</div>}
       </div>
       {facts && facts.length > 0 && (
-        <dl className={cn("pointer-events-none relative m-0 grid gap-3", facts.length >= 3 ? "grid-cols-3" : "grid-cols-2")}>
+        <dl className={cn("pointer-events-none relative m-0 grid gap-3", facts.length >= 3 ? "grid-cols-3" : "grid-cols-2", factsAtBottom && "mt-auto")}>
           {facts.map((f) => (
             <div key={f.label} className="flex min-w-0 flex-col gap-1">
               <dt><Overline>{f.label}</Overline></dt>
-              <dd className={cn("m-0 min-w-0 truncate text-small", muted ? "text-text-muted" : "text-text-primary")} title={tip(f.value)}>{f.value}</dd>
+              <dd className={cn("m-0 min-w-0 text-small", wrap ? "break-words" : "truncate", muted ? "text-text-muted" : "text-text-primary")} title={wrap ? undefined : tip(f.value)}>{f.value}</dd>
             </div>
           ))}
         </dl>
       )}
-      {note && <Caption className="pointer-events-none relative block min-w-0 break-words">{note}</Caption>}
+      {note && <Caption className={cn("pointer-events-none relative block min-w-0 break-words", factsAtBottom && !facts?.length && "mt-auto")}>{note}</Caption>}
     </article>
   );
 }

@@ -72,6 +72,7 @@ describe("templateErrorField", () => {
     expect(templateErrorField('A lease template named "Standard" already exists.')).toBe("name");
     expect(templateErrorField("Unknown merge fields: tenant.nickname")).toBe("body");
     expect(templateErrorField("Lease template body cannot contain HTML")).toBe("body");
+    expect(templateErrorField("{{ pageBreak }} must be on its own line, separated by blank lines (not inside a sentence, list, table, quote or heading)")).toBe("body");
     expect(templateErrorField("Another change to lease templates was saved at the same time. Please retry.")).toBeNull();
   });
 });

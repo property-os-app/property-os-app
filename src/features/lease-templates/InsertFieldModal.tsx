@@ -1,12 +1,12 @@
 import { useState } from "react";
 import { Braces } from "lucide-react";
-import { Button, Caption, Overline, Skeleton } from "@/components/atoms";
+import { Button, Caption, Overline, Skeleton, Tag } from "@/components/atoms";
 import { EmptyState, InlineError, SearchInput } from "@/components/molecules";
 import { Modal } from "@/components/organisms";
 import { cn } from "@/lib/cn";
 import { errorText } from "@/lib/api";
 import { useMergeFields } from "@/features/lease-templates/hooks";
-import { groupMergeFields, mergeToken } from "@/features/lease-templates/markdown";
+import { blockToken, groupMergeFields, isBlockField, mergeToken } from "@/features/lease-templates/markdown";
 import { linkFocus } from "@/features/shared/linkClass";
 import type { MergeField } from "@/types/leaseTemplate";
 
@@ -61,11 +61,14 @@ export function InsertFieldModal({ onPick, onClose }: { onPick: (field: MergeFie
                     )}
                   >
                     <span className="min-w-0">
-                      <span className="block font-semibold text-text-primary">{f.label}</span>
-                      <Caption className="block truncate font-mono">{mergeToken(f.key)}</Caption>
+                      <span className="flex flex-wrap items-center gap-2 font-semibold text-text-primary">
+                        {f.label}
+                        {isBlockField(f) && <Tag>Own line</Tag>}
+                      </span>
+                      <Caption className="block truncate font-mono">{isBlockField(f) ? blockToken(f.key) : mergeToken(f.key)}</Caption>
                     </span>
-                    <Caption className="max-w-[45%] shrink-0 truncate text-right" title={f.sample}>
-                      {f.sample}
+                    <Caption className="max-w-[45%] shrink-0 truncate text-right" title={f.sample || undefined}>
+                      {f.kind === "pageBreak" ? "New page in the PDF" : f.sample}
                     </Caption>
                   </button>
                 </li>

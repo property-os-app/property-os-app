@@ -10,7 +10,7 @@ TypeScript types for API responses. Each one is copied from ../property-os-api/d
 
 ## property.ts
 - `PropertyType`: `RESIDENTIAL | COMMERCIAL | MIXED_USE`.
-- `Property`: every Property endpoint (`propertyValue` is a money string like "250000.00", `acquisitionDate` a "YYYY-MM-DD" date, `unitCount`, `managers`, `photoUrl` signed cover photo link or null: use it straight in `<img src>`, it changes hourly, never save it).
+- `Property`: every Property endpoint (`propertyValue` is a money string like "250000.00", `acquisitionDate` a "YYYY-MM-DD" date, `yearBuilt` a whole year or null, `unitCount`, `managers`, `photoUrl` signed cover photo link or null: use it straight in `<img src>`, it changes hourly, never save it).
 - `PropertyManagerRef`: `{ id, name }`, one embedded manager (no email).
 - `PropertyCreateBody`: POST /properties body. `PropertyUpdateBody`: PATCH body (any subset, `description` may be null).
 
@@ -32,16 +32,17 @@ TypeScript types for API responses. Each one is copied from ../property-os-api/d
 - `TenantCreateBody`: POST body. `TenantUpdateBody`: PATCH body (`idNumber`, `address`, `moveInDate`, `notes` may be null).
 
 ## document.ts
-- `DocumentOwner`: `leases | tenants | units | properties | payments`. `DocumentRef`: one record with documents (a payment with its `leaseId`). `DocumentCategoryOption` (`{ value, label }`) and `DocumentCategories` (GET /documents/categories: `{ lease, tenant, unit, property, payment }`, singular keys, each list in display order). `Document.category` is a plain string (the lists come from the API, never hard-coded). `ListedDocument`: a listed document, with its `source` (`DocumentSource`) in a unit's list.
-- `Document`: one uploaded file (`name`, `category`, `contentType`, `sizeBytes`, `uploadedBy { id, email }`, `createdAt`, `paymentId` / `paymentNumber` on a payment's file, else null). `DocumentContentType`.
+- `DocumentOwner`: `leases | tenants | units | properties | payments | expenses`. `DocumentRef`: one record with documents (a payment with its `leaseId`). `DocumentCategoryOption` (`{ value, label }`) and `DocumentCategories` (GET /documents/categories: `{ lease, tenant, unit, property, payment, expense }`, singular keys, each list in display order). `Document.category` is a plain string (the lists come from the API, never hard-coded). `ListedDocument`: a listed document, with its `source` (`DocumentSource`) in a unit's list.
+- `Document`: one uploaded file (`name`, `category`, `contentType`, `sizeBytes`, `uploadedBy { id, email }`, `createdAt`, `paymentId` / `paymentNumber` on a payment's file, else null; `expenseId` on an expense's). `DocumentContentType`.
 - `DocumentDownload`: `{ url, expiresAt }`, a 5-minute signed link; open it at once, never store it.
 
 ## lease.ts
 - `LeaseStatus`, `SignatureStatus`, `PaymentFrequency`: lease enums.
 - `LeaseTenant`: one tenant on a lease (`isPrimary`; `email` null = none).
-- `Lease`: one row from GET /leases (dates "YYYY-MM-DD", money strings with 2 decimals, `tenants` primary first then by name, `endingSoon`, `balance`, `templateVersionId`, `template`, `isHistorical` true for an old (history-only) lease, `endedOn` the day it actually ended or null, `cancelledOn` set when it was ended before it started, `petDeposit` optional money, `depositStatus` HELD / PARTIALLY_RETURNED / RETURNED / KEPT or null).
+- `Lease`: one row from GET /leases (dates "YYYY-MM-DD", money strings with 2 decimals, `tenants` primary first then by name, `endingSoon`, `balance`, `templateVersionId`, `template`, `isHistorical` true for an old (history-only) lease, `endedOn` the day it actually ended or null, `cancelledOn` set when it was ended before it started, `petDeposit` optional money, `depositStatus` HELD / PARTIALLY_RETURNED / RETURNED / KEPT or null, `additionalTerms` Markdown or null, only in the detail and write responses (undefined on list rows), `warnings` always, `[]` when none).
+- `LeaseWarning`: `{ code, message }`, a non-blocking warning (today TOTAL_DEPOSIT_EXCEEDS_RENT).
 - `LeaseTemplateRef`: the lease's embedded template `{ id, name, version, archived }`; `version` is the pinned one.
-- `LeaseCreateBody`: POST /leases body (only `unitId` required; `status` DRAFT or ACTIVE). `LeaseUpdateBody`: PATCH body (never `status`; dates, rent, deposit, rentDueDay, notes, primaryTenantId, templateId may be null; `endedOn` only on a closed lease). Both take `templateId`. `LeaseEndBody`: `{ status?: ENDED | TERMINATED, endedOn?, voidChargesAfterEnd?, deposit? }`; `LeaseEnded`: its answer (the lease plus `voidedCharges` and `depositSettlement` when asked). Create, PATCH and history bodies take `petDeposit` (PATCH: null clears it).
+- `LeaseCreateBody`: POST /leases body (only `unitId` required; `status` DRAFT or ACTIVE). `LeaseUpdateBody`: PATCH body (never `status`; dates, rent, deposit, rentDueDay, notes, primaryTenantId, templateId may be null; `endedOn` only on a closed lease). Both take `templateId`. `LeaseEndBody`: `{ status?: ENDED | TERMINATED, endedOn?, voidChargesAfterEnd?, deposit? }`; `LeaseEnded`: its answer (the lease plus `voidedCharges` and `depositSettlement` when asked). Create, PATCH and history bodies take `petDeposit` (PATCH: null clears it). Create and PATCH take `additionalTerms` (PATCH: null clears it).
 - `LeaseHistoryBody`: POST /leases/history `data` (unit, start, end, at least one tenant and exactly one primary; `newTenants` are `NewLeaseTenant`s). `OldLeaseCreated`: its answer (the lease plus `document` or null).
 
 ## deposit.ts
@@ -54,7 +55,7 @@ TypeScript types for API responses. Each one is copied from ../property-os-api/d
 - `LeaseTemplateListItem`: one row of GET /lease-templates (`defaultTermMonths`, `isDefault`, `archivedAt`, `currentVersion`, `leaseCount`).
 - `LeaseTemplateDetail`: GET /lease-templates/:id and every template write (adds `currentVersionId`, `body` in Markdown, `versions` newest first).
 - `LeaseTemplateVersionSummary`: one history entry (`version`, `createdAt`, `createdBy`, `leaseCount`). `LeaseTemplateVersion`: one version with its `body`.
-- `MergeField`: one GET /lease-templates/merge-fields item (`key`, `group`, `label`, `sample`).
+- `MergeField`: one GET /lease-templates/merge-fields item (`key`, `group`, `label`, `kind`, `block`, `sample`). `MergeFieldKind`: `text` (inside a sentence) | `block` (lease.additionalTerms) | `pageBreak`; block and pageBreak go on their own line.
 - `LeaseTemplateCreateBody`: POST body. `LeaseTemplateUpdateBody`: PATCH body (details only; `description`, `defaultTermMonths` may be null).
 
 ## billing.ts
@@ -79,17 +80,21 @@ TypeScript types for API responses. Each one is copied from ../property-os-api/d
 - `VendorCreateBody`, `VendorUpdateBody`: request bodies (`rateAmount` is a number; PATCH clears with null, except name and trade).
 
 ## expense.ts
-- `ExpenseType` (`OPERATING | CAPITAL`), `ExpenseStatus` (`PENDING_APPROVAL | APPROVED | REJECTED`; voiding is the `voided` flag).
-- `Expense`: one expense (money string `amount`, "YYYY-MM-DD" `date`, `property` / `unit` / `vendor` refs or null (no property = portfolio-wide), `maintenanceTicket` (`{ id, ticketNumber, title }` or null: recorded by a ticket's resolve), approved / rejected / voided by and at, `rejectionReason`, `voidReason`, `allowedActions` for the caller).
+- `ExpenseType` (a type key string from GET /expenses/types), `ExpenseStatus` (`PENDING_APPROVAL | APPROVED | REJECTED`; voiding is the `voided` flag).
+- `Expense`: one expense (money string `amount`, "YYYY-MM-DD" `date`, `property` / `unit` / `vendor` refs or null (no property = portfolio-wide), `maintenanceTicket` (`{ id, ticketNumber, title }` or null: recorded by a ticket's resolve), `categoryLabel`, `typeLabel`, `taxDeductible`, `workType`, `hours` / `hourlyRate` strings or null, `paidOn` or null (unpaid), `documentCount`, approved / rejected / voided by and at, `rejectionReason`, `voidReason`, `allowedActions` for the caller). `ExpenseCreated`: POST /expenses' answer (the expense with its `documents`).
 - `ExpenseAllowedActions`: `{ edit, approve, reject, void, delete }`.
 - `ExpenseList`: GET /expenses page (`items`, `page`, `pageSize`, `totalItems`, `totalPages`, `totals` over every matching row).
-- `ExpenseSummary`, `CategoryTotal`: GET /expenses/summary (total, previous period, `changePercent` or null, average monthly, largest category, pending ignoring dates, by category).
-- `ExpenseCategory`: one GET /expenses/categories item (`key`, `label`, `defaultType`).
-- `ExpenseListQuery` (incl. `maintenanceTicketId`), `ExpenseSummaryQuery`: the query params (type aliases, so they fit `apiFetch`'s `query`).
-- `ExpenseCreateBody`, `ExpenseUpdateBody`: request bodies (`amount` is a number; no / null `propertyId` = portfolio-wide).
+- `ExpenseSummary`, `CategoryTotal`, `TypeTotal`: GET /expenses/summary (total, previous period, `changePercent` or null, `averageMonthly` (null with no month) over `averageMonths` (up to today), largest category, pending ignoring dates, `deductibleTotal` / `nonDeductibleTotal`, by category and by type, each with its label).
+- `ExpenseCategoryItem` (`key`, `label`, `defaultType`, `builtIn`, `archived`, `expenseCount`), `ExpenseTypeItem` (same with `taxDeductible`), `WorkTypeItem`: the list items. `ExpenseListKind` (`categories | types`), `ExpenseCategoryBody`, `ExpenseTypeBody`: their write bodies.
+- `ExpenseListQuery` (incl. `maintenanceTicketId`, `workType`, `paid`, `taxDeductible`), `ExpenseSummaryQuery`: the query params (type aliases, so they fit `apiFetch`'s `query`).
+- `ExpenseCreateBody`, `ExpenseUpdateBody`: request bodies (`amount` is a number, optional with `hours` + `hourlyRate`; no / null `propertyId` = portfolio-wide; `workType`, `paidOn`).
+
+## auditLog.ts
+- `AuditLogEntry`: one GET /audit-log row (`action` e.g. "expense.updated", `entityType`, `entityId`, `details` (unknown, checked before use), `createdAt`, `user`). `AuditLogPage`, `AuditLogQuery` (`page`, `pageSize`, `entityType`, `entityId`, `from`, `to`).
+- `AuditChange` (`{ from, to }`), `ExpenseUpdatedDetails` (`changes` per field), `ExpenseDeletedDetails` (the deleted `expense` and its `documents`), `AuditDocument`.
 
 ## maintenance.ts
 - `MaintenancePriority` (`EMERGENCY | URGENT | NORMAL | LOW`), `MaintenanceStatus` (`OPEN | ASSIGNED | IN_PROGRESS | RESOLVED | CANCELLED`).
 - `MaintenanceTicket`: one ticket (`ticketNumber` number, `property` / `unit` / `vendor` refs, `locationNote`, timestamps, money strings `estimatedCost` / `actualCost`, linked `expenses`, resolution and cancel fields, `sla { hours, dueAt, pastSla }`, `allowedActions`). `TicketExpense`: one linked expense. `TicketAllowedActions`.
-- `TicketList`: GET /maintenance-tickets page with `statusCounts` (`TicketStatusCounts`: all 5 statuses, ignoring the status filter). `TicketSummary`: GET /maintenance-tickets/summary.
+- `TicketList`: GET /maintenance-tickets page with `statusCounts` (`TicketStatusCounts`: all 5 statuses, ignoring the status filter). `TicketSummary`: GET /maintenance-tickets/summary (`cost.averageMonthly` / `cost.averageMonths` as in the expense summary).
 - `TicketListQuery`, `TicketSummaryQuery`: the query params. `TicketCreateBody`, `TicketUpdateBody`, `TicketResolveBody`: request bodies (money as numbers).

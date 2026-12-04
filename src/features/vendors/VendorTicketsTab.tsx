@@ -18,8 +18,8 @@ import type { Vendor } from "@/types/vendor";
 const PAGE_SIZE = 10;
 
 /**
- * The vendor drawer's Tickets tab: GET /maintenance-tickets?vendorId= (cancelled ones too, newest first, 10 per page; a
- * manager sees only tickets on assigned properties). A row opens the ticket on the Maintenance page (drawers never stack).
+ * The vendor page's Tickets tab: GET /maintenance-tickets?vendorId= (cancelled ones too, newest first, 10 per page; a
+ * manager sees only tickets on assigned properties). A row opens the ticket on the Maintenance page (`from: "vendor"`; browser Back returns here).
  */
 export function VendorTicketsTab({ vendor }: { vendor: Vendor }) {
   const { me } = useAuth();
@@ -29,7 +29,8 @@ export function VendorTicketsTab({ vendor }: { vendor: Vendor }) {
   const list = useTickets({ page, pageSize: PAGE_SIZE, vendorId: vendor.id, includeCancelled: true });
   const isManager = me?.role === "PROPERTY_MANAGER";
 
-  const open = (t: MaintenanceTicket) => void navigate(`/maintenance?ticket=${encodeURIComponent(t.id)}`);
+  const open = (t: MaintenanceTicket) =>
+    void navigate(`/maintenance?ticket=${encodeURIComponent(t.id)}`, { state: { from: "vendor", vendor: { id: vendor.id, name: vendor.name } } });
 
   const rows = list.data?.items ?? [];
   const state = list.isPending ? "loading" : list.isError && !list.data ? "error" : rows.length === 0 ? "empty" : "ideal";

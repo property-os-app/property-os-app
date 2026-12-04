@@ -16,12 +16,17 @@ const tenantsHandle: RouteHandle = { title: "Tenants", nav: "tenants" };
 const leasesHandle: RouteHandle = { title: "Leases", nav: "leases" };
 const rentRollHandle: RouteHandle = { title: "Rent Roll", nav: "rentroll" };
 const expensesHandle: RouteHandle = { title: "Expenses", nav: "expenses" };
+const expenseHandle: RouteHandle = { title: "Expense", nav: "expenses" };
 const maintenanceHandle: RouteHandle = { title: "Maintenance", nav: "maintenance" };
 const vendorsHandle: RouteHandle = { title: "Vendors", nav: "vendors" };
+const vendorHandle: RouteHandle = { title: "Vendor", nav: "vendors" };
 const settingsHandle: RouteHandle = { title: "Settings", nav: "settings" };
 const usersHandle: RouteHandle = { title: "Users and Permissions", nav: "settings" };
 const billingHandle: RouteHandle = { title: "Billing", nav: "settings" };
 const templatesHandle: RouteHandle = { title: "Lease templates", nav: "settings" };
+const expenseCategoriesHandle: RouteHandle = { title: "Expense categories", nav: "settings" };
+const expenseTypesHandle: RouteHandle = { title: "Expense types", nav: "settings" };
+const auditLogHandle: RouteHandle = { title: "Audit log", nav: "settings" };
 const propertiesHandle: RouteHandle = { title: "Properties", nav: "properties" };
 // The detail page replaces this title with the property name (usePageTitle).
 const propertyHandle: RouteHandle = { title: "Property", nav: "properties" };
@@ -83,12 +88,25 @@ export const router = createBrowserRouter([
                   { path: "leases/:id", handle: leaseHandle, ...lazyPage(() => import("@/features/leases/LeasePage").then((m) => m.LeasePage)) },
                   { path: "rent-roll", handle: rentRollHandle, ...lazyPage(() => import("@/features/rent-roll/RentRollPage").then((m) => m.RentRollPage)) },
                   { path: "expenses", handle: expensesHandle, ...lazyPage(() => import("@/features/expenses/ExpensesPage").then((m) => m.ExpensesPage)) },
+                  { path: "expenses/:id", handle: expenseHandle, ...lazyPage(() => import("@/features/expenses/ExpensePage").then((m) => m.ExpensePage)) },
                   { path: "maintenance", handle: maintenanceHandle, ...lazyPage(() => import("@/features/maintenance/MaintenancePage").then((m) => m.MaintenancePage)) },
                   { path: "vendors", handle: vendorsHandle, ...lazyPage(() => import("@/features/vendors/VendorsPage").then((m) => m.VendorsPage)) },
+                  { path: "vendors/:id", handle: vendorHandle, ...lazyPage(() => import("@/features/vendors/VendorPage").then((m) => m.VendorPage)) },
                   { path: "settings", handle: settingsHandle, ...lazyPage(() => import("@/features/settings/SettingsPage").then((m) => m.SettingsPage)) },
                   { path: "settings/users", handle: usersHandle, ...lazyPage(() => import("@/features/settings/UsersPage").then((m) => m.UsersPage)) },
                   { path: "settings/billing", handle: billingHandle, ...lazyPage(() => import("@/features/settings/BillingPage").then((m) => m.BillingPage)) },
                   { path: "settings/templates", handle: templatesHandle, ...lazyPage(() => import("@/features/lease-templates/TemplatesPage").then((m) => m.TemplatesPage)) },
+                  {
+                    path: "settings/expense-categories",
+                    handle: expenseCategoriesHandle,
+                    ...lazyPage(() => import("@/features/settings/ExpenseListPage").then((m) => m.ExpenseCategoriesPage)),
+                  },
+                  {
+                    path: "settings/expense-types",
+                    handle: expenseTypesHandle,
+                    ...lazyPage(() => import("@/features/settings/ExpenseListPage").then((m) => m.ExpenseTypesPage)),
+                  },
+                  { path: "settings/audit-log", handle: auditLogHandle, ...lazyPage(() => import("@/features/settings/AuditLogPage").then((m) => m.AuditLogPage)) },
                   { path: "*", handle: notFoundHandle, element: <NotFoundPage /> },
                 ],
               },
