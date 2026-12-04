@@ -20,7 +20,7 @@ type Props = Pick<DataTableProps<Vendor>, "rows" | "state" | "sort" | "onSortCha
 
 /**
  * The Table view of the vendor directory (from md up): Vendor, Expenses, Rating and Jobs sort; on phones the same rows as cards
- * (the Cards view on phones too). Row or card opens the drawer; the kebab and contact links don't.
+ * (the Cards view on phones too). Row or card opens the vendor page; the kebab and contact links don't.
  */
 export function VendorsTable({ tradeLabel, onOpen, actions, ...props }: Props) {
   const isMobile = useIsMobile();
@@ -97,7 +97,7 @@ export function VendorsTable({ tradeLabel, onOpen, actions, ...props }: Props) {
           </div>
         ),
       },
-      // Only from 1440px; the drawer's Expenses tab shows the count too.
+      // Only from 1440px; the vendor page's Expenses tile and tab show the count too.
       { key: "expenses", header: "Expenses", align: "right", sortable: true, wideOnly: true, cell: (v) => <Num>{v.expenseCount}</Num> },
     ];
     if (actions) cols.push({ key: "actions", header: <span className="sr-only">Actions</span>, width: 56, cell: (v) => <VendorMenu vendor={v} actions={actions} /> });

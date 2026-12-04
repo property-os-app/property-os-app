@@ -43,7 +43,7 @@ import { BoardViewToggle } from "@/features/shared/ViewToggle";
 import { useVendors } from "@/features/vendors/hooks";
 import type { MaintenanceTicket } from "@/types/maintenance";
 
-/** The drawer's query key: /maintenance?ticket=<id> opens it (also from expenses and the vendor drawer). */
+/** The drawer's query key: /maintenance?ticket=<id> opens it (also from expense and vendor pages). */
 const OPEN_KEY = "ticket";
 
 const sortOptions: SortOption[] = [

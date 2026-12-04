@@ -9,7 +9,7 @@ export interface ExpensePageState {
   from?: ExpenseOrigin;
   /** With from "ticket": the crumb "Ticket #1025" goes back to the ticket drawer. */
   ticket?: { id: string; number: number };
-  /** With from "vendor": the crumb names the vendor and goes back to its drawer. */
+  /** With from "vendor": the crumb names the vendor and goes back to its page's Expenses tab. */
   vendor?: { id: string; name: string };
 }
 
@@ -20,7 +20,7 @@ export function expenseParent(state: ExpensePageState | null | undefined): { par
     return { parent: { label: `Ticket #${state.ticket.number}`, to: `/maintenance?ticket=${encodeURIComponent(state.ticket.id)}` }, nav: "maintenance", backInHistory };
   }
   if (state?.from === "vendor" && state.vendor) {
-    return { parent: { label: state.vendor.name, to: `/vendors?vendor=${encodeURIComponent(state.vendor.id)}` }, nav: "vendors", backInHistory };
+    return { parent: { label: state.vendor.name, to: `/vendors/${encodeURIComponent(state.vendor.id)}?tab=expenses` }, nav: "vendors", backInHistory };
   }
   if (state?.from === "audit-log") return { parent: { label: "Audit log", to: "/settings/audit-log" }, nav: "settings", backInHistory };
   return { parent: { label: "Expenses", to: "/expenses" }, nav: "expenses", backInHistory };

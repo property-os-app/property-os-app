@@ -1,5 +1,5 @@
 import { useMemo, useState, type ReactNode } from "react";
-import { useSearchParams } from "react-router";
+import { Navigate, useNavigate, useSearchParams } from "react-router";
 import { Plus, SearchX, Truck } from "lucide-react";
 import { Button, Checkbox, Dash, Select, Skeleton } from "@/components/atoms";
 import { Card, EmptyState, FormField, InlineError, KpiCard, SearchInput, toast } from "@/components/molecules";
@@ -17,8 +17,8 @@ import { ViewToggle } from "@/features/shared/ViewToggle";
 import { useArchiveVendor, useTradeLabel, useVendors, useVendorTrades } from "@/features/vendors/hooks";
 import { VendorCard, VendorCardSkeleton } from "@/features/vendors/VendorCard";
 import { ArchiveVendorDialog, DeleteVendorDialog } from "@/features/vendors/VendorConfirms";
-import { VendorDrawer } from "@/features/vendors/VendorDrawer";
 import { VendorFormModal } from "@/features/vendors/VendorFormModal";
+import { vendorPath, type VendorPageState } from "@/features/vendors/origin";
 import type { VendorActions } from "@/features/vendors/VendorParts";
 import { VendorsTable } from "@/features/vendors/VendorsTable";
 import { initialVendorFilters, matchesVendorFilters, serviceAreas, vendorKpis, vendorSearchText, type VendorFilters } from "@/features/vendors/vendorStats";
@@ -41,8 +41,8 @@ const sortOptions: SortOption[] = [
   { key: "jobs", label: "Jobs", kind: "number" },
 ];
 
-/** The open vendor drawer's query key: /vendors?vendor=<id> (expense pages go back to it). */
-const OPEN_KEY = "vendor";
+/** Old links opened the vendor drawer with /vendors?vendor=<id>; they now redirect to /vendors/<id>. */
+const LEGACY_OPEN_KEY = "vendor";
 
 /**
  * /vendors: the contractor directory (GET /vendors?includeArchived=true once; search, filters and sort on the client, in the
@@ -51,6 +51,14 @@ const OPEN_KEY = "vendor";
  * Every write needs vendors.manage. Owner and every manager see all vendors.
  */
 export function VendorsPage() {
+  const [params] = useSearchParams();
+  const legacyId = params.get(LEGACY_OPEN_KEY);
+  if (legacyId) return <Navigate to={vendorPath(legacyId)} replace />;
+  return <VendorsList />;
+}
+
+function VendorsList() {
+  const navigate = useNavigate();
   const { me } = useAuth();
   const user = me!;
   const canManage = can(user, "vendor.manage");
@@ -63,19 +71,8 @@ export function VendorsPage() {
 
   const [view, setView] = useListView("vendors", "cards");
   const isMobile = useIsMobile();
-  // The open drawer is in the URL (?vendor=<id>), so Back from an expense page reopens it.
-  const [params, setParams] = useSearchParams();
-  const openId = params.get(OPEN_KEY);
-  const setOpenId = (id: string | null) =>
-    setParams(
-      (prev) => {
-        const next = new URLSearchParams(prev);
-        if (id) next.set(OPEN_KEY, id);
-        else next.delete(OPEN_KEY);
-        return next;
-      },
-      { replace: true, preventScrollReset: true },
-    );
+  // A row or card opens /vendors/<id>; its Back returns to this exact list (filters in the URL).
+  const open = (v: Vendor) => void navigate(vendorPath(v.id), { state: { from: "vendors" } satisfies VendorPageState });
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<Vendor | null>(null);
   const [archiving, setArchiving] = useState<Vendor | null>(null);
@@ -134,7 +131,6 @@ export function VendorsPage() {
     : { title: "No vendors match your filters", description: "Try another search or filter.", action: <Button onClick={table.clearFilters}>Clear filters</Button> };
   const error = { title: "Couldn't load vendors", description: vendors.isError ? errorText(vendors.error) : undefined, onRetry: () => void vendors.refetch() };
   const pagination = table.showPagination ? <Pagination page={table.page} pageCount={table.pageCount} onPageChange={table.setPage} summary={table.summary} /> : undefined;
-  const openVendor = vendors.data?.find((v) => v.id === openId);
 
   const search = <SearchInput placeholder="Search vendor or trade" value={table.search} onChange={(e) => table.setSearch(e.target.value)} />;
   const tradeSelect = (id?: string) => (
@@ -250,7 +246,7 @@ export function VendorsPage() {
             error={error}
             footer={pagination}
             tradeLabel={tradeLabel}
-            onOpen={(v) => setOpenId(v.id)}
+            onOpen={open}
             actions={actions}
           />
         ) : state === "error" ? (
@@ -264,18 +260,17 @@ export function VendorsPage() {
             <CardGrid>
               {state === "loading"
                 ? Array.from({ length: 6 }).map((_, i) => <VendorCardSkeleton key={i} />)
-                : table.pageRows.map((v) => <VendorCard key={v.id} vendor={v} tradeLabel={tradeLabel(v.trade)} onOpen={(x) => setOpenId(x.id)} actions={actions} />)}
+                : table.pageRows.map((v) => <VendorCard key={v.id} vendor={v} tradeLabel={tradeLabel(v.trade)} onOpen={open} actions={actions} />)}
             </CardGrid>
             {pagination && <div className="flex items-center justify-between text-small text-text-secondary">{pagination}</div>}
           </>
         )}
       </div>
 
-      {openVendor && <VendorDrawer vendor={openVendor} actions={actions} onClose={() => setOpenId(null)} />}
       {formOpen && <VendorFormModal onClose={() => setFormOpen(false)} />}
       {editing && <VendorFormModal vendor={editing} onClose={() => setEditing(null)} />}
       <ArchiveVendorDialog vendor={archiving} onClose={() => setArchiving(null)} />
-      <DeleteVendorDialog vendor={deleting} onClose={() => setDeleting(null)} onDeleted={() => setOpenId(null)} />
+      <DeleteVendorDialog vendor={deleting} onClose={() => setDeleting(null)} />
     </>
   );
 }

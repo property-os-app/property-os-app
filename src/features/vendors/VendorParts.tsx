@@ -5,7 +5,7 @@ import { maybeDeletable } from "@/features/vendors/vendorStats";
 import { insuranceText } from "@/features/vendors/vendorText";
 import type { Vendor } from "@/types/vendor";
 
-/** Row actions for a vendor card, table row or drawer. Omit the object when the user can't manage vendors (vendors.manage). */
+/** Row actions for a vendor card, table row or the vendor page. Omit the object when the user can't manage vendors (vendors.manage). */
 export interface VendorActions {
   onEdit: (v: Vendor) => void;
   onArchive: (v: Vendor) => void;

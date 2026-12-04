@@ -12,6 +12,7 @@ import { hoursRateLine } from "@/features/expenses/hoursRate";
 import { useWorkTypes } from "@/features/expenses/hooks";
 import { textLink } from "@/features/shared/linkClass";
 import { NotSet } from "@/features/shared/Missing";
+import { vendorPath, type VendorPageState } from "@/features/vendors/origin";
 import type { Expense } from "@/types/expense";
 
 /**
@@ -82,7 +83,7 @@ export function ExpenseDetailsTab({ expense: e, onShowDocuments }: { expense: Ex
             label="Vendor"
             value={
               e.vendor ? (
-                <Link to={`/vendors?vendor=${encodeURIComponent(e.vendor.id)}`} className={textLink}>
+                <Link to={vendorPath(e.vendor.id)} state={{ from: "expense", expense: { id: e.id, number: e.expenseNumber } } satisfies VendorPageState} className={textLink}>
                   {e.vendor.name}
                 </Link>
               ) : (

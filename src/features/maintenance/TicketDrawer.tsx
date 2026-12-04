@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { expensePath, type ExpensePageState } from "@/features/expenses/origin";
-import { useNavigate } from "react-router";
+import { Link, useNavigate } from "react-router";
 import { CheckCircle2, CirclePlus, Play, UserPlus, Wrench, XCircle } from "lucide-react";
 import { Button, Caption, Dash, H3, Skeleton, Small } from "@/components/atoms";
 import { Card, EmptyState, InlineError, KebabMenu, KeyValueList, TimelineItem, type TimelineTone } from "@/components/molecules";
@@ -15,6 +15,7 @@ import { actionLabel, allowedKinds, ticketMenuItems, type OnTicketAction } from 
 import { PriorityBadge, TicketExpenseBadge, TicketStatusBadges } from "@/features/maintenance/TicketParts";
 import { locationLabel, slaText, ticketNo, timestampText } from "@/features/maintenance/ticketText";
 import { useTradeLabel } from "@/features/vendors/hooks";
+import { vendorPath, type VendorPageState } from "@/features/vendors/origin";
 import type { MaintenanceTicket } from "@/types/maintenance";
 import { unitLabel } from "@/lib/labels";
 
@@ -116,7 +117,13 @@ export function TicketDrawer({ id, placeholder, onAction, onClose }: TicketDrawe
                   label: "Assignee",
                   value: t.vendor ? (
                     <span>
-                      {t.vendor.name}
+                      <Link
+                        to={vendorPath(t.vendor.id)}
+                        state={{ from: "ticket", ticket: { id: t.id, number: t.ticketNumber } } satisfies VendorPageState}
+                        className={cn("font-semibold text-success hover:underline", linkFocus)}
+                      >
+                        {t.vendor.name}
+                      </Link>
                       <Caption className="block">{tradeLabel(t.vendor.trade)}</Caption>
                     </span>
                   ) : (

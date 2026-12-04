@@ -89,3 +89,11 @@ export function useDeleteVendor() {
     },
   });
 }
+
+/** The vendor page's expenses: 10 per page. */
+export const VENDOR_EXPENSES_PAGE_SIZE = 10;
+
+/** GET /expenses query for one vendor: all time, voided included, newest first. The page's Expenses tile reads page 1 (same cache as the tab). */
+export function vendorExpenseQuery(vendorId: string, page = 1) {
+  return { page, pageSize: VENDOR_EXPENSES_PAGE_SIZE, vendorId, includeVoided: true };
+}

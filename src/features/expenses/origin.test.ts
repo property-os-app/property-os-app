@@ -16,7 +16,7 @@ describe("expenseParent", () => {
       nav: "maintenance",
       backInHistory: true,
     });
-    expect(expenseParent({ from: "vendor", vendor: { id: "v1", name: "Resident Handyman" } }).parent).toEqual({ label: "Resident Handyman", to: "/vendors?vendor=v1" });
+    expect(expenseParent({ from: "vendor", vendor: { id: "v1", name: "Resident Handyman" } }).parent).toEqual({ label: "Resident Handyman", to: "/vendors/v1?tab=expenses" });
     expect(expenseParent({ from: "audit-log" }).parent).toEqual({ label: "Audit log", to: "/settings/audit-log" });
   });
 

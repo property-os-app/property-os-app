@@ -26,7 +26,7 @@ export interface VendorCardProps {
 
 /**
  * Cards view card (3 per row from xl): avatar, name, "Trade · area", rate, kebab; contact name, phone and email (ContactLink);
- * License and the insurance badge; rating, jobs (resolved tickets) and active tickets. Opens the vendor drawer; the kebab and contact links don't. Archived vendors are muted.
+ * License and the insurance badge; rating, jobs (resolved tickets) and active tickets. Opens the vendor page; the kebab and contact links don't. Archived vendors are muted.
  */
 export function VendorCard({ vendor, tradeLabel, onOpen, actions }: VendorCardProps) {
   const rate = rateText(vendor);
