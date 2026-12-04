@@ -13,7 +13,7 @@ import { useAuth } from "@/features/auth/authContext";
 import { can } from "@/features/auth/permissions";
 import { CategoryBreakdown } from "@/features/expenses/CategoryBreakdown";
 import { ExpensePeriodControl } from "@/features/expenses/ExpensePeriodControl";
-import { monthsInRange, periodLabel } from "@/features/expenses/period";
+import { averageMonths, averagePerMonth, periodLabel } from "@/features/expenses/period";
 import { ExpenseFormModal } from "@/features/expenses/ExpenseFormModal";
 import {
   activeExpenseFilterCount,
@@ -135,7 +135,9 @@ function ExpensesList() {
   // KPIs
   const s = summary.data;
   const kpi = (value: ReactNode) => (s ? value : summary.isError ? <Dash /> : <Skeleton className="h-10 w-24" />);
-  const months = s ? monthsInRange({ from: s.from, to: s.to }) : 0;
+  // Average: a period that runs past today counts only the months up to today (the API divides by every month).
+  const avg = s ? averageMonths({ from: s.from, to: s.to }, today) : null;
+  const average = s && avg ? (averagePerMonth(s.total, avg.months) ?? s.averageMonthly) : null;
   const change = s?.changePercent ?? null;
 
   // Filters
@@ -264,7 +266,7 @@ function ExpensesList() {
           value={kpi(s ? (s.largestCategory ? <span className="block text-h1">{s.largestCategory.label}</span> : <Dash />) : null)}
           note={s ? (s.largestCategory ? `${formatPercent(s.largestCategory.percent)} of the total · ${formatCurrency(s.largestCategory.total)}` : "No approved expenses yet") : undefined}
         />
-        <KpiCard label="Average monthly" value={kpi(s ? formatCurrency(s.averageMonthly) : null)} note={s ? `over ${plural(months, "month")}` : undefined} />
+        <KpiCard label="Average monthly" value={kpi(average !== null ? formatCurrency(average) : null)} note={avg ? `over ${plural(avg.months, "month")}${avg.soFar ? " so far" : ""}` : undefined} />
         <KpiCard
           label="Pending approvals"
           tone={s && s.pending.count > 0 ? "warning" : "default"}

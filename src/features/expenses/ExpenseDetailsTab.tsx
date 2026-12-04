@@ -1,10 +1,11 @@
 import { Link } from "react-router";
-import { Building2, CalendarDays, Clock, CreditCard, DoorOpen, FileText, Hash, Receipt, Tag, Truck, User, Wallet, Wrench } from "lucide-react";
+import { Building2, CalendarDays, Clock, CreditCard, DoorOpen, FileText, Hash, Receipt, ReceiptText, ScrollText, Tag, Truck, User, Wallet, Wrench } from "lucide-react";
 import { Small } from "@/components/atoms";
 import { IconTile, IconTileGrid, SectionCard } from "@/components/molecules";
 import { formatDate, formatTimestampDate } from "@/lib/format";
 import { paymentMethodLabel, unitLabel } from "@/lib/labels";
 import { catalogLabel } from "@/features/expenses/catalog";
+import { ExpenseDocumentTile } from "@/features/expenses/ExpenseDocumentTile";
 import { ExpenseTaxBadge, UnpaidBadge } from "@/features/expenses/ExpenseParts";
 import { PORTFOLIO_WIDE } from "@/features/expenses/expenseText";
 import { hoursRateLine } from "@/features/expenses/hoursRate";
@@ -15,9 +16,10 @@ import type { Expense } from "@/types/expense";
 
 /**
  * The Details tab: SectionCards of IconTiles. Expense (date, category, type, recorded by), Work (work type, hours × rate),
- * Payment (method, reference, paid on), Links (property, unit, vendor, ticket, as links), then the notes.
+ * Payment (method, reference, paid on, payment slips), Links (property, unit, vendor, ticket, as links; invoices), then the notes.
+ * `onShowDocuments` opens the Documents tab ("+N more in Documents").
  */
-export function ExpenseDetailsTab({ expense: e }: { expense: Expense }) {
+export function ExpenseDetailsTab({ expense: e, onShowDocuments }: { expense: Expense; onShowDocuments: () => void }) {
   const workTypes = useWorkTypes();
   const line = e.hours && e.hourlyRate ? hoursRateLine(e.hours, e.hourlyRate) : null;
   return (
@@ -43,6 +45,7 @@ export function ExpenseDetailsTab({ expense: e }: { expense: Expense }) {
           <IconTile icon={<CreditCard strokeWidth={1.5} />} label="Payment method" value={e.paymentMethod ? paymentMethodLabel(e.paymentMethod) : <NotSet />} />
           <IconTile icon={<Hash strokeWidth={1.5} />} label="Reference" value={e.reference ? e.reference : <NotSet />} />
           <IconTile icon={<Wallet strokeWidth={1.5} />} label="Paid on" value={e.paidOn ? formatDate(e.paidOn) : <UnpaidBadge expense={e} />} />
+          <ExpenseDocumentTile expense={e} category="PAYMENT_PROOF" icon={<ReceiptText strokeWidth={1.5} />} onShowDocuments={onShowDocuments} />
         </IconTileGrid>
       </SectionCard>
 
@@ -101,6 +104,7 @@ export function ExpenseDetailsTab({ expense: e }: { expense: Expense }) {
             }
             note={e.maintenanceTicket?.title}
           />
+          <ExpenseDocumentTile expense={e} category="INVOICE" icon={<ScrollText strokeWidth={1.5} />} onShowDocuments={onShowDocuments} className="sm:col-span-2" />
         </IconTileGrid>
       </SectionCard>
 

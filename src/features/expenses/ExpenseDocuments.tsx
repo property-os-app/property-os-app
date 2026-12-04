@@ -17,7 +17,7 @@ import type { Document, DocumentRef } from "@/types/document";
 import type { Expense } from "@/types/expense";
 
 /**
- * The expense's documents in the drawer (GET /expenses/:id/documents), grouped: Invoices, Payment slips / receipts, Other.
+ * The expense's documents on its Documents tab (GET /expenses/:id/documents), grouped: Invoices, Payment slips / receipts, Other.
  * Each row: icon, name, size · date · uploader, View (PDF and images only), Download, Delete (Owner: any; a manager: their
  * own uploads, never on a voided expense). "Add document" opens the upload form (category from the API's expense list).
  */

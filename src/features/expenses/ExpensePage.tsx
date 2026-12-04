@@ -200,7 +200,7 @@ function ExpenseDetailView({ expense: e }: { expense: Expense }) {
       </Card>
 
       {tab === "details" ? (
-        <ExpenseDetailsTab expense={e} />
+        <ExpenseDetailsTab expense={e} onShowDocuments={() => setTab("documents")} />
       ) : tab === "documents" ? (
         <Card>
           <div className="flex flex-col gap-3">

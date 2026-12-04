@@ -29,7 +29,7 @@ App wiring: providers, router, query cache, the signed-in layout and app-level p
 - `PageSkeleton`: header, KPI row, toolbar and table-row skeletons, shown while a lazy page loads.
 
 ## EnvErrorPage.tsx
-- `EnvErrorPage`: rendered by `main.tsx` instead of the app when env variables are missing; lists them and says how to fix it. With env complete, `main.tsx` first sends `pingHealth()` (lib/serverWake.ts) to wake the API server, then loads the app.
+- `EnvErrorPage`: rendered by `main.tsx` instead of the app when env variables are missing; lists them and says how to fix it. With env complete, `main.tsx` first sends `pingHealth()` (lib/serverWake.ts) to wake the API server, then loads the app. Before that it sets `--scrollbar-width` (`setScrollbarWidthVar`, lib/scrollbarWidth.ts) for the modal scroll lock in theme.css.
 
 ## pageTitle.ts
 - `usePageTitle(title)`: a page shows its own title (e.g. the property name) in the Topbar and tab instead of the route title.

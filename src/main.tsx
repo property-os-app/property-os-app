@@ -3,6 +3,10 @@ import { createRoot } from "react-dom/client";
 import "./index.css";
 import { missingEnv } from "@/lib/env";
 import { EnvErrorPage } from "@/app/EnvErrorPage";
+import { setScrollbarWidthVar } from "@/lib/scrollbarWidth";
+
+// The scrollbar width for the scroll lock of modals and drawers (see theme.css, base).
+setScrollbarWidthVar();
 
 const root = createRoot(document.getElementById("root")!);
 

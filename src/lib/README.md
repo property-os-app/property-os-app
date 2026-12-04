@@ -22,6 +22,11 @@ Plain TypeScript helpers with no UI: env, Firebase, the API client, labels, form
 - Waking server: a 502/503/504, an HTML page or a network error is retried with backoff for up to 90 seconds (GET always; writes only on 502, 503 or the HTML page, which never reached the API), then fails with status 0 `OFFLINE_MESSAGE`. Our own answers (2xx, 4xx, 500 JSON) return at once. A signal abort stops the wait. `retry: false` (payments only) turns that off; the host's HTML page then fails like a network error, never as an answer.
 - `apiFetchBlob(path, options)`: same token and errors as `apiFetch`, for endpoints that answer with a file (lease and template PDFs). Checks `res.ok` first (errors are JSON and throw `ApiError`), then returns `{ blob, filename }` (filename from `Content-Disposition`, null when missing). `ApiBlob`: its type.
 
+## scrollbarWidth.ts
+- `measureScrollbarWidth(doc)`: the classic scrollbar width in px (0 with overlay scrollbars).
+- `setScrollbarWidthVar(doc)`: sets it on `<html>` as `--scrollbar-width`; `main.tsx` calls it once. theme.css uses it so modals and drawers don't move the page (with `scrollbar-gutter: stable`).
+- `scrollbarWidth.test.ts`: classic and overlay scrollbars (fake document), probe removed, variable set.
+
 ## serverWake.ts
 Cold start on free hosting (the API server sleeps when idle and takes up to a minute to wake).
 - `wakingKind(status, contentType)`: "gateway" for 502/503/504, "html" for an HTML page (the host's waking page), null for our own answers. `WakingKind`: its type.
