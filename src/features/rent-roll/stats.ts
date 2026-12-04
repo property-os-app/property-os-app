@@ -11,7 +11,7 @@ import {
   toCents,
 } from "@/lib/format";
 import { paymentFrequencyLabels, plural, unitLabel } from "@/lib/labels";
-import { firstRentDate } from "@/features/leases/stats";
+import { balanceTone, firstRentDate, type BalanceTone } from "@/features/leases/stats";
 import { billOnDate } from "@/features/settings/billing";
 import type { PaymentTarget } from "@/features/ledger/RecordPaymentModal";
 import type { Lease } from "@/types/lease";
@@ -100,6 +100,56 @@ export function paidCaption(r: RentRollRow): string | null {
   if (opening > 0 && paid > 0) return `incl. ${formatCurrency(centsToAmount(Math.min(paid, opening)))} toward earlier balance`;
   if (paid === 0 && opening < 0 && r.status === "PAID") return "Covered by earlier credit";
   return null;
+}
+
+/**
+ * The card's small third line, under "Rent due" and "Paid this month"; null in the normal case (everything due paid with
+ * this month's cash). Payments pay the oldest charges first, so of `paid`: first the balance from before the month, then this
+ * month's charges (after any earlier credit), the rest is credit. Parts, joined with " · ":
+ * - rentPaid < charged: "Rent paid $Y of $X".
+ * - paid ≠ rentPaid: what explains the gap: "Includes $Z toward earlier months" / "… paid in advance" (both: "… and …"),
+ *   "$Z covered by earlier credit", "$Z paid after this month" (a later payment that paid this month's charges).
+ */
+export function cardMoneyNote(r: RentRollRow): string | null {
+  const charged = toCents(r.charged);
+  const paid = toCents(r.paid);
+  const rentPaid = toCents(r.rentPaid);
+  const opening = toCents(r.openingBalance);
+  const money = (cents: number) => formatCurrency(centsToAmount(cents));
+  const parts: string[] = [];
+  if (rentPaid < charged) parts.push(`Rent paid ${money(rentPaid)} of ${money(charged)}`);
+  if (paid !== rentPaid) {
+    const creditUsed = Math.min(Math.max(-opening, 0), charged);
+    const towardEarlier = Math.min(paid, Math.max(opening, 0));
+    const cashToMonth = Math.min(paid - towardEarlier, Math.max(charged - creditUsed, 0));
+    const inAdvance = paid - towardEarlier - cashToMonth;
+    const paidLater = Math.max(0, rentPaid - creditUsed - cashToMonth);
+    const includes = [
+      towardEarlier > 0 ? `${money(towardEarlier)} toward earlier months` : null,
+      inAdvance > 0 ? `${money(inAdvance)} paid in advance` : null,
+    ].filter(Boolean);
+    if (includes.length > 0) parts.push(`Includes ${includes.join(" and ")}`);
+    if (creditUsed > 0 && rentPaid > 0) parts.push(`${money(Math.min(creditUsed, rentPaid))} covered by earlier credit`);
+    if (paidLater > 0) parts.push(`${money(paidLater)} paid after this month`);
+  }
+  return parts.length > 0 ? parts.join(" · ") : null;
+}
+
+/** The list bar's count: "20 leases", or "5 of 20 leases" when search or a filter hides some. */
+export function leaseCountText(shown: number, total: number): string {
+  return shown === total ? plural(total, "lease") : `${shown.toLocaleString("en-US")} of ${plural(total, "lease")}`;
+}
+
+/**
+ * A row's balance colour by the shared rule (`balanceTone`): $0 or credit green, owed but not overdue orange, OVERDUE red.
+ * The row's status says whether it is overdue (as of today, or at month end in a past month).
+ */
+export function rowBalanceTone(r: RentRollRow): BalanceTone {
+  const cents = toCents(r.balance);
+  if (cents < 0) return balanceTone({ kind: "credit" });
+  if (cents === 0) return balanceTone({ kind: "none" });
+  if (r.status === "OVERDUE") return balanceTone({ kind: "overdue", since: r.oldestUnpaidDueDate ?? "" });
+  return balanceTone({ kind: "future", next: r.oldestUnpaidDueDate ?? "" });
 }
 
 /** Rows per segment (all rows of the month, before search). NOT_BILLED counts only rows the automatic billing will bill. */
