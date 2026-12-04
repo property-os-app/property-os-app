@@ -40,3 +40,18 @@ export function ExpenseTicketLink({ expense, className }: { expense: Expense; cl
     </Link>
   );
 }
+
+/** "Deductible" / "Not deductible": the expense type's current tax flag. */
+export function ExpenseTaxBadge({ expense }: { expense: Pick<Expense, "taxDeductible"> }) {
+  return <Badge tone={expense.taxDeductible ? "success" : "neutral"}>{expense.taxDeductible ? "Deductible" : "Not deductible"}</Badge>;
+}
+
+/** "Unpaid" when the expense has no paid-on date; nothing once paid. */
+export function UnpaidBadge({ expense, className }: { expense: Pick<Expense, "paidOn">; className?: string }) {
+  if (expense.paidOn) return null;
+  return (
+    <Badge tone="warning" className={className}>
+      Unpaid
+    </Badge>
+  );
+}

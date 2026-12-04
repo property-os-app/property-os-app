@@ -1,10 +1,24 @@
-import { useCallback } from "react";
 import { keepPreviousData, useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { ApiError, apiFetch } from "@/lib/api";
+import { documentKeys } from "@/features/documents/keys";
+import { expenseFormData, hasFiles, NO_FILES, type ExpenseFiles } from "@/features/expenses/expenseFiles";
 import { expenseKeys } from "@/features/expenses/keys";
+import { settingsKeys } from "@/features/settings/keys";
 import { maintenanceKeys } from "@/features/maintenance/keys";
 import { vendorKeys } from "@/features/vendors/keys";
-import type { Expense, ExpenseCategory, ExpenseCreateBody, ExpenseList, ExpenseListQuery, ExpenseSummary, ExpenseSummaryQuery, ExpenseUpdateBody } from "@/types/expense";
+import type {
+  Expense,
+  ExpenseCategoryItem,
+  ExpenseCreateBody,
+  ExpenseCreated,
+  ExpenseList,
+  ExpenseListQuery,
+  ExpenseSummary,
+  ExpenseSummaryQuery,
+  ExpenseTypeItem,
+  ExpenseUpdateBody,
+  WorkTypeItem,
+} from "@/types/expense";
 
 const path = (id: string) => `/expenses/${encodeURIComponent(id)}`;
 
@@ -36,19 +50,34 @@ export function useExpense(id: string, placeholder?: Expense) {
   });
 }
 
-/** GET /expenses/categories, kept 1 hour (labels and default types come only from here). */
-export function useExpenseCategories() {
+/** GET /expenses/categories in list order; `includeArchived` adds the archived ones (filters, labels, Settings). */
+export function useExpenseCategories(opts: { includeArchived?: boolean } = {}) {
+  const includeArchived = opts.includeArchived ?? false;
   return useQuery({
-    queryKey: expenseKeys.categories,
-    queryFn: ({ signal }) => apiFetch<ExpenseCategory[]>("/expenses/categories", { signal }),
-    staleTime: 60 * 60 * 1000,
+    queryKey: expenseKeys.catalogList("categories", includeArchived),
+    queryFn: ({ signal }) => apiFetch<ExpenseCategoryItem[]>("/expenses/categories", { query: includeArchived ? { includeArchived: true } : undefined, signal }),
+    staleTime: 5 * 60 * 1000,
   });
 }
 
-/** Category key -> label from GET /expenses/categories; the key itself until the catalog loads. */
-export function useCategoryLabel() {
-  const categories = useExpenseCategories();
-  return useCallback((key: string) => categories.data?.find((c) => c.key === key)?.label ?? key, [categories.data]);
+/** GET /expenses/types in list order; `includeArchived` adds the archived ones. */
+export function useExpenseTypes(opts: { includeArchived?: boolean } = {}) {
+  const includeArchived = opts.includeArchived ?? false;
+  return useQuery({
+    queryKey: expenseKeys.catalogList("types", includeArchived),
+    queryFn: ({ signal }) => apiFetch<ExpenseTypeItem[]>("/expenses/types", { query: includeArchived ? { includeArchived: true } : undefined, signal }),
+    staleTime: 5 * 60 * 1000,
+  });
+}
+
+/** GET /expenses/work-types: a fixed list, cached for the session. */
+export function useWorkTypes() {
+  return useQuery({
+    queryKey: expenseKeys.workTypes,
+    queryFn: ({ signal }) => apiFetch<WorkTypeItem[]>("/expenses/work-types", { signal }),
+    staleTime: Infinity,
+    gcTime: Infinity,
+  });
 }
 
 /**
@@ -57,7 +86,11 @@ export function useCategoryLabel() {
  */
 function refreshAfterExpenseChange(qc: QueryClient, saved?: Expense) {
   if (saved) qc.setQueryData(expenseKeys.detail(saved.id), saved);
+  // An Owner edit writes an audit log entry (the expense's History).
+  void qc.invalidateQueries({ queryKey: settingsKeys.auditLog });
   void qc.invalidateQueries({ queryKey: expenseKeys.all });
+  // expenseCount on each category and type (Settings).
+  void qc.invalidateQueries({ queryKey: expenseKeys.catalogAll });
   void qc.invalidateQueries({ queryKey: vendorKeys.all });
   void qc.invalidateQueries({ queryKey: maintenanceKeys.all });
 }
@@ -67,12 +100,25 @@ function refreshOnConflict(qc: QueryClient, err: unknown) {
   if (err instanceof ApiError && err.status === 409) refreshAfterExpenseChange(qc);
 }
 
-/** POST /expenses: APPROVED for the Owner, PENDING_APPROVAL for a manager. */
+/**
+ * POST /expenses: APPROVED for the Owner, PENDING_APPROVAL for a manager. With files it is one multipart request (`data`
+ * + invoiceFiles + paymentFiles): all or nothing, so a refused file saves nothing and the error names the file. Never
+ * sent again by itself (a second expense could be saved).
+ */
 export function useCreateExpense() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (body: ExpenseCreateBody) => apiFetch<Expense>("/expenses", { method: "POST", body }),
-    onSuccess: (saved) => refreshAfterExpenseChange(qc, saved),
+    mutationFn: ({ body, files = NO_FILES }: { body: ExpenseCreateBody; files?: ExpenseFiles }) =>
+      hasFiles(files)
+        ? apiFetch<ExpenseCreated>("/expenses", { method: "POST", form: expenseFormData(body, files), retry: false })
+        : apiFetch<ExpenseCreated>("/expenses", { method: "POST", body, retry: false }),
+    onSuccess: (saved) => {
+      // The detail cache holds the plain expense (documents are their own list).
+      const expense: Expense & { documents?: unknown } = { ...saved };
+      delete expense.documents;
+      refreshAfterExpenseChange(qc, expense);
+      void qc.invalidateQueries({ queryKey: documentKeys.list({ owner: "expenses", ownerId: saved.id }) });
+    },
     onError: (err) => refreshOnConflict(qc, err),
   });
 }
@@ -100,7 +146,7 @@ export function useExpenseAction() {
   });
 }
 
-/** DELETE /expenses/:id: only PENDING_APPROVAL or REJECTED (never approved: void those). */
+/** DELETE /expenses/:id, with its documents. The Owner: any expense (audited); a manager: their own, PENDING_APPROVAL or REJECTED. */
 export function useDeleteExpense() {
   const qc = useQueryClient();
   return useMutation({
@@ -108,7 +154,10 @@ export function useDeleteExpense() {
     onSuccess: (_deleted, id) => {
       // The drawer closes; don't refetch the deleted detail (it would 404).
       qc.removeQueries({ queryKey: expenseKeys.detail(id) });
+      qc.removeQueries({ queryKey: documentKeys.list({ owner: "expenses", ownerId: id }) });
       refreshAfterExpenseChange(qc);
+      // The audit log has a new "deleted" entry.
+      void qc.invalidateQueries({ queryKey: settingsKeys.auditLog });
     },
     onError: (err) => refreshOnConflict(qc, err),
   });

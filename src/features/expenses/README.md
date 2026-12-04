@@ -1,16 +1,17 @@
 # src/features/expenses
 
-Expenses: the /expenses page (summary KPIs, filters, the paginated list with a "Total, filtered" row, "By category"), the expense drawer with the approval actions, and the add / edit modal. GET /expenses is paginated on the server. Managers see only expenses on their assigned properties; portfolio-wide expenses (no property) are Owner only. "Add Expense" needs `expenses.record`; every other button comes from the expense's `allowedActions`. API: ../property-os-api/docs/frontend-handoff/API.md ("Expenses").
+Expenses: the /expenses page (summary KPIs, the deductible split, filters, the paginated list with a "Total, filtered" row, the "Breakdown" by type and category), the expense drawer with the approval actions, documents and audit history, and the add / edit modal (hours × rate, paid on, invoices and payment slips). Categories, types and work types always come from the API (the Owner edits the first two in Settings), never hard-coded. GET /expenses is paginated on the server. Managers see only expenses on their assigned properties; portfolio-wide expenses (no property) are Owner only. "Add Expense" needs `expenses.record`; every other button comes from the expense's `allowedActions`. API: ../property-os-api/docs/frontend-handoff/API.md ("Expenses").
 
 ## keys.ts
-- `expenseKeys`: `all`, `lists`, `list(query)`, `summary(query)`, `detail(id)`, `categories` (outside `all`).
+- `expenseKeys`: `all`, `lists`, `list(query)`, `summary(query)`, `detail(id)`; outside `all`: `catalogAll`, `catalog(list)`, `catalogList(list, includeArchived)` (the category / type lists) and `workTypes`.
 
 ## hooks.ts
 - `useExpenses(query, { enabled? })`: GET /expenses, one page; the last page stays on screen while the next loads (`isPlaceholderData`).
 - `useExpenseSummary(query)`: GET /expenses/summary (KPIs and "By category").
 - `useExpense(id, placeholder?)`: GET /expenses/:id (404 also when out of scope).
-- `useExpenseCategories()`: GET /expenses/categories, kept 1 hour. `useCategoryLabel()`: key → label (the key until loaded).
-- `useCreateExpense()`, `useUpdateExpense()`, `useExpenseAction()` (`{ id, action: approve | reject | void, reason? }`), `useDeleteExpense()`: the writes. Each puts the saved expense in the cache and refreshes every expense query (lists, summaries, vendor lists) vendors (`expenseCount`) and tickets (a linked expense changes the ticket's `actualCost` and the maintenance cost KPIs). A 409 (already approved, changed at the same time) refreshes the same, so the screen shows the current state. `ExpenseAction`.
+- `useExpenseCategories({ includeArchived? })`, `useExpenseTypes({ includeArchived? })`: GET /expenses/categories and /expenses/types (forms ask without archived items, filters and Settings with them), kept 5 minutes. `useWorkTypes()`: GET /expenses/work-types, fetched once.
+- `useCreateExpense()`: `{ body, files? }`; with files one multipart POST (`expenseFormData`, no retry), else JSON. The answer's `documents` refresh the expense's document list.
+- `useCreateExpense()`, `useUpdateExpense()`, `useExpenseAction()` (`{ id, action: approve | reject | void, reason? }`), `useDeleteExpense()`: the writes. Each puts the saved expense in the cache and refreshes every expense query (lists, summaries, vendor lists) vendors (`expenseCount`) and tickets (a linked expense changes the ticket's `actualCost` and the maintenance cost KPIs), plus the category / type counts and the audit log. Delete also drops the expense's document list. A 409 (already approved, changed at the same time) refreshes the same, so the screen shows the current state. `ExpenseAction`.
 
 ## dateRange.ts
 - `RangePreset`, `RANGE_PRESETS`, `rangePresetLabels`: Year to date, This month, Last month, This quarter, Last 12 months, Last year, Custom range.
@@ -18,8 +19,8 @@ Expenses: the /expenses page (summary KPIs, filters, the paginated list with a "
 - `rangeLabel(preset, range)`: "year to date", "Oct 1 – Oct 28, 2026". `monthsInRange(range)`: calendar months, both ends counted. `DateRange`.
 
 ## expenseQuery.ts
-- `ExpenseFilters`, `initialExpenseFilters`: the URL filters (`portfolio`, `category`, `vendor`, `status`, `range`, `from`, `to`, `voided`). `EXPENSE_STATUSES`, `EXPENSE_SORT_KEYS`, `DEFAULT_EXPENSE_SORT` (date, newest first), `EXPENSE_PAGE_SIZE` (25).
-- `expenseFilterValues({ isOwner, categories, vendors })`: allowed URL values (Portfolio-wide only for the Owner).
+- `ExpenseFilters`, `initialExpenseFilters`: the URL filters (`portfolio`, `category`, `vendor`, `workType`, `status`, `paid`, `deductible`, `range`, `from`, `to`, `voided`); `paid` and `deductible` become the `paid` / `taxDeductible` booleans. `EXPENSE_STATUSES`, `EXPENSE_SORT_KEYS`, `DEFAULT_EXPENSE_SORT` (date, newest first), `EXPENSE_PAGE_SIZE` (25).
+- `expenseFilterValues({ isOwner, categories, vendors, workTypes })`: allowed URL values (Portfolio-wide only for the Owner).
 - `activeExpenseFilterCount(f)`: the phone "Filters" count (the custom range counts once).
 - `expenseRange(f, today)`, `isPortfolioOnly(f, isOwner)`.
 - `expenseQuery(input)`: GET /expenses query: always from / to; "Portfolio-wide only" → `allProperties=true` and never `propertyId`; otherwise the sidebar scope as `propertyId`; defaults left out.
@@ -28,41 +29,77 @@ Expenses: the /expenses page (summary KPIs, filters, the paginated list with a "
 ## expenseText.ts
 - `PORTFOLIO_WIDE`: "Portfolio-wide" (an expense with no property). `propertyText(e)`, `propertyLine(e)`: "Maple Court · Unit 4B".
 - `isAutoApproved(e)`: approved by its creator (the Owner's own expenses are approved on creation).
+- `deleteConsequence(expense, isOwner)`: the delete confirm text, ending "Also deletes its N documents. Recorded in the audit log." (documents part only when it has some).
 
 ## form.ts
 - `expenseSchema`, `ExpenseFormInput`, `ExpenseFormOutput`, `ExpenseField`, `EXPENSE_FIELDS`, `PORTFOLIO` (the Property select's portfolio-wide value): rules.md "Expenses".
-- `expenseDefaults(expense?, scope?)`: a new one starts today, on the scope's property.
-- `createExpenseBody(values)`: no `propertyId` for portfolio-wide, the amount as a number. `expenseChanges(values, expense)`: only changes (null when cleared); a category change also sends `type`, a property change also sends `unitId`; an expense from a ticket never sends property or unit.
+- `expenseDefaults(expense?, scope?)`: a new one starts today, on the scope's property, with no type until a category is picked. Fields include `workType`, `hours` (text), `hourlyRate`, `paidOn`; hours and rate go together and make the amount optional.
+- `usesHoursRate(values)`: both hours and rate are filled.
+- `createExpenseBody(values)`: no `propertyId` for portfolio-wide, the amount as a number, and no amount when hours × rate is used (the server works it out).
+- `amountClearsHoursRate(values, expense)`: on an hours × rate expense, the amount was typed to something else (shows "Changing the amount clears hours × rate").
+- `expenseChanges(values, expense)`: only changes (null when cleared); a category change also sends `type`, a property change also sends `unitId`; an expense from a ticket never sends property or unit. Hours or rate changed: both are sent (the server recomputes); only the amount changed: only the amount (the server clears hours and rate).
 - `expenseErrorField(message)`: property, unit and vendor messages (403 / 400 / 404 / 409) to their field; others by their leading field name.
 
+## catalog.ts
+- `formOptions(items, current?)`: a form select's options: active items only, plus the expense's own archived one as "{label} (archived)".
+- `filterOptions(items)`: every item, archived ones marked. `catalogLabel(items, key)`: the label, or the key while loading. `CatalogItem`, `CatalogOption`.
+
+## hoursRate.ts
+- `hoursToHundredths(text)`, `formatHours(hundredths)`: hours as whole hundredths ("1.75" → 175 → "1.75"). `MAX_HOURS_HUNDREDTHS`.
+- `hoursRateCents(hours, rateCents)`: hours × rate in cents, rounded half up (BigInt, no float math). `computedAmountCents(hours, rate)`: the same from form values, or null.
+- `hoursRateLine(hours, rate)`: "1.75 h × $30.00 = $52.50", or null when either is missing.
+
+## expenseFiles.ts
+- `ExpenseFileField` (`invoiceFiles` | `paymentFiles`), `PickedExpenseFile`, `ExpenseFiles`, `NO_FILES`, `MAX_FILES_PER_FIELD` (10), `MAX_TOTAL_BYTES` (50 MB).
+- `addExpenseFiles(files, field, incoming)`: checks each file with the document rule, then 10 per field and 50 MB in total; returns the files and one message per refused file. `removeExpenseFile`, `hasFiles`, `totalBytes`.
+- `expenseFormData(body, files)`: the multipart body: `data` (JSON) then each file under its field, no `[]`.
+- `parseFileError(message)`, `applyFileErrors(files, messages)`: the server's "invoiceFiles[1] (scan.exe): …" messages go under that file; the rest are returned.
+
+## documentRules.ts
+- `canUploadExpenseDocument(me, expense)`: the Owner always; a manager with `expense.record` while it is not voided. `canDeleteExpenseDocument(me, expense, doc)`: the Owner any; a manager only their own upload on a non-voided expense.
+- `EXPENSE_DOCUMENT_GROUPS`, `groupExpenseDocuments(docs)`: Invoices (INVOICE), Payment slips (PAYMENT_PROOF), Other.
+
+## ExpenseFilesField.tsx
+- `ExpenseFilesField`: one upload field of the form (drop zone, the picked files with remove, a per-file server error, "n of 10").
+
+## ExpenseDocuments.tsx
+- `ExpenseDocuments({ expense })`: the drawer's Documents section: the three groups, View (PDF and images only), Download, Delete (by `documentRules`), "Add document" (upload later, default category Invoice).
+
+## ExpenseHistory.tsx
+- `ExpenseHistory({ expenseId })`: the Owner's "Changes (audit log)": GET /audit-log for this expense, each edit as who, when and "from → to" lines.
+
 ## ExpenseParts.tsx
+- `ExpenseTaxBadge`: "Deductible" / "Not deductible". `UnpaidBadge`: "Unpaid" when `paidOn` is null.
 - `ExpenseStatusBadges`: `StatusBadge domain="approval"` plus "Voided". `ExpenseAmount`: struck through when voided.
 - `ExpenseTicketLink`: "Ticket #1025" to `/maintenance?ticket=…` for an expense a ticket's resolve recorded (stops the click, so it never opens the row); nothing otherwise. Used in the table (under the description), the card note and the drawer.
 
 ## ExpensesPage.tsx
-- `ExpensesPage`: /expenses. Header + "Add Expense"; KPIs from the summary (Total for the range with the % vs the same period last year ("–" when null), Largest category, Average monthly over N months, Pending approvals: count, amount, a click filters to pending); toolbar (search, Property = sidebar scope + "Portfolio-wide only" for the Owner, Category, Vendor (archived marked), Status, Date range (+ From / To for Custom), "Pending approval" chip, Include voided, Clear all, then Sort in Cards view and the Cards / Table toggle, saved with `useListView("expenses", "table")`); the list (flex-1, min-w-0) beside a fixed 320px "By category" from 1536px (under it below 1536px, so the table fits its space). Search placeholder "Search expenses". Everything in the URL (`useServerTable`): `?q=&portfolio=&category=&vendor=&status=&range=&from=&to=&voided=&sort=&page=`, plus `?expense=<id>` for the open drawer. A page past the end goes to the last page. Phones: search, the "Filters" sheet, the Pending chip, the list cards.
+- `ExpensesPage`: /expenses. Header + "Add Expense"; KPIs from the summary (Total for the range with the % vs the same period last year ("–" when null), Largest category, Average monthly over N months, Pending approvals: count, amount, a click filters to pending); toolbar (search, Property = sidebar scope + "Portfolio-wide only" for the Owner, Category, Vendor (archived marked), Status, Date range (+ From / To for Custom), "Pending approval" chip, Include voided, Clear all, then Sort in Cards view and the Cards / Table toggle, saved with `useListView("expenses", "table")`); the list (flex-1, min-w-0) beside a fixed 320px "By category" from 1536px (under it below 1536px, so the table fits its space). Also Work type, "Paid and unpaid" and "Deductible or not" filters, and the "Deductible $X · Not deductible $Y" line under the KPIs. Search placeholder "Search expenses". Everything in the URL (`useServerTable`): `?q=&portfolio=&category=&vendor=&status=&range=&from=&to=&voided=&sort=&page=`, plus `?expense=<id>` for the open drawer. A page past the end goes to the last page. Phones: search, the "Filters" sheet, the Pending chip, the list cards.
 
 ## ExpensesTable.tsx
-- `ExpensesTable`: DataTable (Date, Description with "EXP-… · category · vendor" (and the ticket link) under it, Property ("Portfolio-wide") + unit, Amount, Status; Date and Amount sort on the server) with the sticky "Total, filtered" row (`totals.approvedAmount`) and "+ $X pending (n)". Cards (phones, desktop Cards view in a grid): `ListCard`s with the totals in a summary card. Voided rows muted and struck through; dimmed while the next page loads.
+- `ExpensesTable`: DataTable (Date, Description with "EXP-… · category label · vendor" (and the ticket link) under it, Property ("Portfolio-wide") + unit, Amount, Status; Date and Amount sort on the server) with the sticky "Total, filtered" row (`totals.approvedAmount`) and "+ $X pending (n)". Cards (phones, desktop Cards view in a grid): `ListCard`s with the totals in a summary card. "Unpaid" badge in the Status column and on cards. Voided rows muted and struck through; dimmed while the next page loads.
 
 ## CategoryBreakdown.tsx
-- `CategoryBreakdown`: "By category" card for the range: `HBarList` (stacked) with label, amount and %, largest first; loading, empty and error states.
+- `CategoryBreakdown`: "Breakdown" card for the range: By type (label, with the deductible flag when the label doesn't say it) and By category (`HBarList`, label, amount and %, largest first); loading, empty and error states.
 
 ## ExpenseDrawer.tsx
-- `ExpenseDrawer({ id, placeholder?, onClose })`: lg drawer: amount (struck through when voided), notes (a manager's own pending one: "Pending approval – waiting for the owner"; rejected with the reason and "edit to resubmit"; voided with the reason), details, history (recorded by; "Approved automatically (Owner)" or approved by; rejected by + reason; voided by + reason; waiting). Footer only from `allowedActions`: Delete, Void, Edit, Reject, Approve. "Expense not found" on 404.
+- `ExpenseDrawer({ id, placeholder?, onClose })`: lg drawer: amount (struck through when voided), category and type labels, Deductible / Unpaid badges, details (work type, hours × rate, paid on), Documents (`ExpenseDocuments`), the Owner's audit History (`ExpenseHistory`), notes (a manager's own pending one: "Pending approval – waiting for the owner"; rejected with the reason and "edit to resubmit"; voided with the reason), details, history (recorded by; "Approved automatically (Owner)" or approved by; rejected by + reason; voided by + reason; waiting). Footer only from `allowedActions`: Delete, Void, Edit, Reject, Approve. "Expense not found" on 404.
 
 ## ExpenseFormModal.tsx
-- `ExpenseFormModal({ expense?, onSaved?, onClose })`: add / edit modal. Type follows the category's default until picked by hand; Unit lists the chosen property's units and clears with the property; Vendor lists active vendors (plus the expense's own archived one); Reference hints "Transaction ID (optional)" for Venmo and Zelle; "Portfolio-wide (no single property)" only for the Owner. A manager's rejected expense shows the reason and saves as "Save and resubmit" (even with no changes). Toasts say recorded / sent for approval / resubmitted.
+- `ExpenseFormModal({ expense?, onSaved?, onClose })`: add / edit modal. Type follows the category's default until picked by hand; Unit lists the chosen property's units and clears with the property; Vendor lists active vendors (plus the expense's own archived one); Reference hints "Transaction ID (optional)" for Venmo and Zelle; Work type; Hours and Hourly rate with the live "1.75 h × $30.00 = $52.50" line (on create the Amount becomes read-only and shows it; on the Owner's edit the Amount stays editable and typing a new one shows "Changing the amount clears hours × rate"); picking an hourly vendor fills an empty rate; Paid on; on create, "Invoices" under Vendor and "Payment slips / receipts" under Payment method, sent in the same request (server file errors under the file); "Portfolio-wide (no single property)" only for the Owner. A manager's rejected expense shows the reason and saves as "Save and resubmit" (even with no changes). Toasts say recorded / sent for approval / resubmitted.
 
 ## ReasonModal.tsx
 - `ReasonModal`: the required reason (1–300) for Reject and Void (danger); errors stay inside.
 
 ## ExpenseDeleteDialog.tsx
-- `ExpenseDeleteDialog({ expense, onClose, onDeleted? })`: "Delete expense?" for a never-approved expense; the backend's 403 / 409 inside.
+- `ExpenseDeleteDialog({ expense, onClose, onDeleted? })`: "Delete expense?" with `deleteConsequence` (documents count, audit log); the backend's 403 / 409 inside.
 
 ## Tests (`npm test`)
 - `dateRange.test.ts`: every preset, January, quarter edges, leap years, custom ranges (swapped, missing), labels, month count.
 - `expenseQuery.test.ts`: defaults (year to date), scope, Portfolio-wide only (Owner vs manager), search / filters / voided / sort / page, custom range, summary query, filter count.
-- `form.test.ts`: create body (portfolio-wide, number amount), changes (empty, category + type, property + unit, cleared fields, money in cents), error routing.
+- `form.test.ts`: create body (portfolio-wide, number amount, no amount with hours × rate), changes (empty, category + type, property + unit, cleared fields, money in cents, hours / rate vs amount only, paid on, work type), error routing.
+- `hoursRate.test.ts`: the "1.75 h × $30.00 = $52.50" line, rounding half up, missing values.
+- `expenseFiles.test.ts`: the multipart body (`data` + each file, no `[]`), 10 per field, 50 MB in total, the file rule, server errors under the named file.
+- `catalog.test.ts`, `documentRules.test.ts`, `expenseText.test.ts`: form / filter options, document rules and groups, the delete text.
 
 Expenses from a maintenance ticket: "Ticket #1025" links in the table, cards and drawer; the edit form shows their property and unit read-only ("Follows ticket #1025"), since they follow the ticket.

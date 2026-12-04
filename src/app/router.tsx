@@ -22,6 +22,9 @@ const settingsHandle: RouteHandle = { title: "Settings", nav: "settings" };
 const usersHandle: RouteHandle = { title: "Users and Permissions", nav: "settings" };
 const billingHandle: RouteHandle = { title: "Billing", nav: "settings" };
 const templatesHandle: RouteHandle = { title: "Lease templates", nav: "settings" };
+const expenseCategoriesHandle: RouteHandle = { title: "Expense categories", nav: "settings" };
+const expenseTypesHandle: RouteHandle = { title: "Expense types", nav: "settings" };
+const auditLogHandle: RouteHandle = { title: "Audit log", nav: "settings" };
 const propertiesHandle: RouteHandle = { title: "Properties", nav: "properties" };
 // The detail page replaces this title with the property name (usePageTitle).
 const propertyHandle: RouteHandle = { title: "Property", nav: "properties" };
@@ -89,6 +92,17 @@ export const router = createBrowserRouter([
                   { path: "settings/users", handle: usersHandle, ...lazyPage(() => import("@/features/settings/UsersPage").then((m) => m.UsersPage)) },
                   { path: "settings/billing", handle: billingHandle, ...lazyPage(() => import("@/features/settings/BillingPage").then((m) => m.BillingPage)) },
                   { path: "settings/templates", handle: templatesHandle, ...lazyPage(() => import("@/features/lease-templates/TemplatesPage").then((m) => m.TemplatesPage)) },
+                  {
+                    path: "settings/expense-categories",
+                    handle: expenseCategoriesHandle,
+                    ...lazyPage(() => import("@/features/settings/ExpenseListPage").then((m) => m.ExpenseCategoriesPage)),
+                  },
+                  {
+                    path: "settings/expense-types",
+                    handle: expenseTypesHandle,
+                    ...lazyPage(() => import("@/features/settings/ExpenseListPage").then((m) => m.ExpenseTypesPage)),
+                  },
+                  { path: "settings/audit-log", handle: auditLogHandle, ...lazyPage(() => import("@/features/settings/AuditLogPage").then((m) => m.AuditLogPage)) },
                   { path: "*", handle: notFoundHandle, element: <NotFoundPage /> },
                 ],
               },

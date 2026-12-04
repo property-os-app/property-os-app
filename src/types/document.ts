@@ -1,7 +1,7 @@
 /** Types for the documents endpoints. Source: ../property-os-api/docs/frontend-handoff/API.md section 4 ("Document", "DocumentDownload") and Documents (GET /documents/categories). */
 
 /** The kind of record a document belongs to. A payment's documents are also documents of its lease. */
-export type DocumentOwner = "leases" | "tenants" | "units" | "properties" | "payments";
+export type DocumentOwner = "leases" | "tenants" | "units" | "properties" | "payments" | "expenses";
 
 /** One record with documents: its path is /{owner}/:ownerId/documents, or /leases/:leaseId/payments/:ownerId/documents. */
 export type DocumentRef = { owner: Exclude<DocumentOwner, "payments">; ownerId: string } | { owner: "payments"; ownerId: string; leaseId: string };
@@ -19,6 +19,8 @@ export interface DocumentCategories {
   unit: DocumentCategoryOption[];
   property: DocumentCategoryOption[];
   payment: DocumentCategoryOption[];
+  /** INVOICE, PAYMENT_PROOF, OTHER. */
+  expense: DocumentCategoryOption[];
 }
 
 /** Detected from the file's content by the backend. */
@@ -55,6 +57,8 @@ export interface Document {
   /** The payment ("PMT-YYYY-NNNN") a lease's document belongs to; both null on every other document. */
   paymentId: string | null;
   paymentNumber: string | null;
+  /** The expense the document belongs to; null on every other document. */
+  expenseId?: string | null;
 }
 
 /** Where a row of a unit's list comes from: the unit itself, or one of its leases. */

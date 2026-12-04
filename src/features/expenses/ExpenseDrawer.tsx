@@ -6,13 +6,17 @@ import { Drawer } from "@/components/organisms";
 import { ApiError, errorText } from "@/lib/api";
 import { cn } from "@/lib/cn";
 import { formatCurrency, formatDate, formatTimestampDate } from "@/lib/format";
-import { expenseTypeLabels, paymentMethodLabel, unitLabel } from "@/lib/labels";
+import { paymentMethodLabel, unitLabel } from "@/lib/labels";
 import { useAuth } from "@/features/auth/authContext";
 import { ExpenseDeleteDialog } from "@/features/expenses/ExpenseDeleteDialog";
 import { ExpenseFormModal } from "@/features/expenses/ExpenseFormModal";
-import { ExpenseStatusBadges, ExpenseTicketLink } from "@/features/expenses/ExpenseParts";
+import { ExpenseDocuments } from "@/features/expenses/ExpenseDocuments";
+import { ExpenseHistory } from "@/features/expenses/ExpenseHistory";
+import { ExpenseStatusBadges, ExpenseTaxBadge, ExpenseTicketLink, UnpaidBadge } from "@/features/expenses/ExpenseParts";
+import { catalogLabel } from "@/features/expenses/catalog";
+import { hoursRateLine } from "@/features/expenses/hoursRate";
 import { isAutoApproved, propertyText } from "@/features/expenses/expenseText";
-import { useCategoryLabel, useExpense, useExpenseAction } from "@/features/expenses/hooks";
+import { useExpense, useExpenseAction, useWorkTypes } from "@/features/expenses/hooks";
 import { ReasonModal } from "@/features/expenses/ReasonModal";
 import type { Expense } from "@/types/expense";
 
@@ -33,7 +37,6 @@ export interface ExpenseDrawerProps {
 export function ExpenseDrawer({ id, placeholder, onClose }: ExpenseDrawerProps) {
   const { me } = useAuth();
   const detail = useExpense(id, placeholder);
-  const categoryLabel = useCategoryLabel();
   const action = useExpenseAction();
   const [editing, setEditing] = useState(false);
   const [reasonFor, setReasonFor] = useState<"reject" | "void" | null>(null);
@@ -101,7 +104,7 @@ export function ExpenseDrawer({ id, placeholder, onClose }: ExpenseDrawerProps) 
             </div>
           )
         ) : (
-          <Body expense={e} meId={me?.id} categoryLabel={categoryLabel(e.category)} />
+          <Body expense={e} meId={me?.id} isOwner={me?.role === "OWNER"} />
         )}
       </Drawer>
 
@@ -145,7 +148,8 @@ function Note({ tone, children }: { tone: "warning" | "danger" | "neutral"; chil
   );
 }
 
-function Body({ expense: e, meId, categoryLabel }: { expense: Expense; meId?: string; categoryLabel: string }) {
+function Body({ expense: e, meId, isOwner }: { expense: Expense; meId?: string; isOwner: boolean }) {
+  const workTypes = useWorkTypes();
   const mine = e.createdById === meId;
   const history: { label: string; when: string | null; reason?: string | null }[] = [{ label: `Recorded by ${e.createdBy.name}`, when: e.createdAt }];
   if (e.status === "APPROVED" && isAutoApproved(e)) history.push({ label: "Approved automatically (Owner)", when: e.approvedAt });
@@ -159,8 +163,12 @@ function Body({ expense: e, meId, categoryLabel }: { expense: Expense; meId?: st
       <div className="flex flex-col gap-1">
         <Display className={cn(e.voided && "text-text-muted line-through")}>{formatCurrency(e.amount)}</Display>
         <Small>
-          {categoryLabel} · {expenseTypeLabels[e.type]}
+          {e.categoryLabel} · {e.typeLabel}
         </Small>
+        <span className="flex flex-wrap items-center gap-1.5">
+          <ExpenseTaxBadge expense={e} />
+          <UnpaidBadge expense={e} />
+        </span>
       </div>
 
       {e.status === "PENDING_APPROVAL" && mine && !e.allowedActions.approve && (
@@ -189,8 +197,11 @@ function Body({ expense: e, meId, categoryLabel }: { expense: Expense; meId?: st
           labelWidth={150}
           items={[
             { label: "Date", value: formatDate(e.date) },
-            { label: "Category", value: categoryLabel },
-            { label: "Type", value: expenseTypeLabels[e.type] },
+            { label: "Category", value: e.categoryLabel },
+            { label: "Type", value: e.typeLabel },
+            { label: "Work type", value: e.workType ? catalogLabel(workTypes.data, e.workType) : <Dash /> },
+            { label: "Hours × rate", value: e.hours && e.hourlyRate ? <span className="tabular">{hoursRateLine(e.hours, e.hourlyRate)}</span> : <Dash /> },
+            { label: "Paid on", value: e.paidOn ? formatDate(e.paidOn) : <UnpaidBadge expense={e} /> },
             { label: "Property", value: propertyText(e) },
             { label: "Unit", value: e.unit ? `${unitLabel(e.unit.unitNumber)}` : <Dash /> },
             { label: "Vendor", value: orDash(e.vendor?.name) },
@@ -214,6 +225,8 @@ function Body({ expense: e, meId, categoryLabel }: { expense: Expense; meId?: st
         />
       </div>
 
+      <ExpenseDocuments expense={e} />
+
       <div className="flex flex-col gap-3">
         <H3>History</H3>
         <ol className="m-0 flex list-none flex-col gap-3 border-l border-border-subtle p-0 pl-4">
@@ -225,6 +238,12 @@ function Body({ expense: e, meId, categoryLabel }: { expense: Expense; meId?: st
             </li>
           ))}
         </ol>
+        {isOwner && (
+          <>
+            <Small className="font-semibold text-text-primary">Changes (audit log)</Small>
+            <ExpenseHistory expenseId={e.id} />
+          </>
+        )}
       </div>
     </>
   );

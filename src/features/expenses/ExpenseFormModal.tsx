@@ -1,15 +1,32 @@
 import { useMemo, useState } from "react";
 import { Controller, useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Button, CurrencyInput, Input, Select, Textarea } from "@/components/atoms";
+import { Button, Caption, CurrencyInput, Input, Select, Textarea } from "@/components/atoms";
 import { FormField, InlineError, toast } from "@/components/molecules";
 import { Modal } from "@/components/organisms";
+import { ApiError } from "@/lib/api";
+import { formatFileSize } from "@/lib/files";
+import { centsToAmount, toCents } from "@/lib/format";
 import { applyServerErrorBy } from "@/lib/forms";
-import { expenseTypeLabels, labelOptions, paymentMethodLabels, referenceHint, unitLabel } from "@/lib/labels";
+import { labelOptions, paymentMethodLabels, referenceHint, unitLabel } from "@/lib/labels";
+import { formOptions } from "@/features/expenses/catalog";
 import { useAuth } from "@/features/auth/authContext";
-import { createExpenseBody, expenseChanges, expenseDefaults, expenseErrorField, expenseSchema, PORTFOLIO, type ExpenseFormInput, type ExpenseFormOutput } from "@/features/expenses/form";
+import { applyFileErrors, NO_FILES, totalBytes, type ExpenseFiles } from "@/features/expenses/expenseFiles";
+import { ExpenseFilesField } from "@/features/expenses/ExpenseFilesField";
+import {
+  amountClearsHoursRate,
+  createExpenseBody,
+  expenseChanges,
+  expenseDefaults,
+  expenseErrorField,
+  expenseSchema,
+  PORTFOLIO,
+  type ExpenseFormInput,
+  type ExpenseFormOutput,
+} from "@/features/expenses/form";
+import { computedAmountCents, hoursRateLine } from "@/features/expenses/hoursRate";
 import { propertyText } from "@/features/expenses/expenseText";
-import { useCreateExpense, useExpenseCategories, useUpdateExpense } from "@/features/expenses/hooks";
+import { useCreateExpense, useExpenseCategories, useExpenseTypes, useUpdateExpense, useWorkTypes } from "@/features/expenses/hooks";
 import { useProperties } from "@/features/properties/hooks";
 import { useScope } from "@/features/scope/scopeContext";
 import { useUnits } from "@/features/units/hooks";
@@ -28,6 +45,10 @@ export interface ExpenseFormModalProps {
  * property's units and clears when the property changes; vendors are active ones (plus the expense's own, even archived).
  * "Portfolio-wide (no single property)" is Owner only. A manager saving a REJECTED expense resubmits it. An expense from a
  * maintenance ticket shows its property and unit read-only (they follow the ticket).
+ * Hours + hourly rate work out the amount (live "1.75 h × $30.00 = $52.50"): on create the amount is then read-only and
+ * left out of the body; on edit it stays editable, and typing only a new amount says it clears hours × rate. Picking a
+ * vendor paid by the hour fills an empty rate. On create, invoices and payment slips go with the expense in one multipart
+ * request; the server's file errors show under the file they name.
  * Backend 400 / 403 / 404 / 409 messages go under their field or at the top. Mount it only while open.
  */
 export function ExpenseFormModal({ expense, onSaved, onClose }: ExpenseFormModalProps) {
@@ -35,6 +56,9 @@ export function ExpenseFormModal({ expense, onSaved, onClose }: ExpenseFormModal
   const isOwner = me?.role === "OWNER";
   const { propertyId: scope } = useScope();
   const categories = useExpenseCategories();
+  const types = useExpenseTypes();
+  const workTypes = useWorkTypes();
+  const [files, setFiles] = useState<ExpenseFiles>(NO_FILES);
   const properties = useProperties();
   const units = useUnits();
   const vendors = useVendors();
@@ -55,6 +79,7 @@ export function ExpenseFormModal({ expense, onSaved, onClose }: ExpenseFormModal
     handleSubmit,
     setError,
     setValue,
+    getValues,
     formState: { errors, isDirty, isSubmitting },
   } = useForm<ExpenseFormInput, unknown, ExpenseFormOutput>({
     resolver: zodResolver(expenseSchema),
@@ -64,13 +89,33 @@ export function ExpenseFormModal({ expense, onSaved, onClose }: ExpenseFormModal
 
   const propertyId = useWatch({ control, name: "propertyId" });
   const paymentMethod = useWatch({ control, name: "paymentMethod" });
+  const [hours, hourlyRate, amount] = useWatch({ control, name: ["hours", "hourlyRate", "amount"] });
+  const line = hoursRateLine(hours, hourlyRate);
+  const computed = computedAmountCents(hours, hourlyRate);
+  // Create: the amount follows hours × rate (read-only). Edit: it stays editable (typing only the amount clears hours × rate).
+  const amountLocked = !expense && computed !== null;
+  const clearsHoursRate = !!expense && amountClearsHoursRate({ amount, hours, hourlyRate }, expense);
+
+  /** After hours or rate change: the amount becomes their product (when both are valid). */
+  const recompute = () => {
+    const cents = computedAmountCents(getValues("hours"), getValues("hourlyRate"));
+    if (cents !== null) setValue("amount", centsToAmount(cents), { shouldDirty: true, shouldValidate: !!errors.amount });
+  };
+  /** A vendor paid by the hour fills an empty rate. */
+  const onVendorChange = (vendorId: string) => {
+    const v = vendors.data?.find((x) => x.id === vendorId);
+    if (v?.rateUnit === "HOUR" && v.rateAmount && getValues("hourlyRate") === "") {
+      setValue("hourlyRate", centsToAmount(toCents(v.rateAmount)), { shouldDirty: true });
+      recompute();
+    }
+  };
   const unitOptions = useMemo(() => (units.data ?? []).filter((u) => u.propertyId === propertyId), [units.data, propertyId]);
   const vendorOptions = useMemo(
     () => (vendors.data ?? []).filter((v) => v.archivedAt === null || v.id === expense?.vendorId),
     [vendors.data, expense?.vendorId],
   );
 
-  const confirmClose = () => !isDirty || window.confirm("Discard changes?");
+  const confirmClose = () => (!isDirty && files === NO_FILES) || window.confirm("Discard changes?");
   const requestClose = () => {
     if (confirmClose()) onClose();
   };
@@ -87,17 +132,22 @@ export function ExpenseFormModal({ expense, onSaved, onClose }: ExpenseFormModal
           onSaved?.(saved);
         }
       } else {
-        const saved = await create.mutateAsync(createExpenseBody(v));
-        toast.success(saved.status === "APPROVED" ? `Expense ${saved.expenseNumber} recorded` : `Expense ${saved.expenseNumber} sent for approval`);
+        const saved = await create.mutateAsync({ body: createExpenseBody(v), files });
+        const docs = saved.documents.length > 0 ? ` with ${saved.documents.length} ${saved.documents.length === 1 ? "document" : "documents"}` : "";
+        toast.success(saved.status === "APPROVED" ? `Expense ${saved.expenseNumber} recorded${docs}` : `Expense ${saved.expenseNumber} sent for approval${docs}`);
         onSaved?.(saved);
       }
       onClose();
     } catch (err) {
-      setFormErrors(applyServerErrorBy(setError, err, expenseErrorField));
+      // File messages ("invoiceFiles[2] (scan.exe): …") go under that file; the rest under their field or at the top.
+      const fileResult = applyFileErrors(files, err instanceof ApiError ? err.messages : []);
+      setFiles(fileResult.files);
+      const fieldErr = err instanceof ApiError ? new ApiError(err.status, fileResult.rest, err.error, err.code, err.details) : err;
+      setFormErrors(err instanceof ApiError && fileResult.rest.length === 0 ? [] : applyServerErrorBy(setError, fieldErr, expenseErrorField));
     }
   });
 
-  const loadError = [categories, properties, vendors].find((q) => q.isError);
+  const loadError = [categories, types, workTypes, properties, vendors].find((q) => q.isError);
   const submitLabel = isSubmitting ? "Saving..." : !expense ? (isOwner ? "Add expense" : "Send for approval") : resubmits ? "Save and resubmit" : "Save changes";
 
   return (
@@ -136,13 +186,6 @@ export function ExpenseFormModal({ expense, onSaved, onClose }: ExpenseFormModal
         <FormField label="Date" htmlFor="ef-date" required error={errors.date?.message}>
           <Input id="ef-date" type="date" {...register("date")} />
         </FormField>
-        <FormField label="Amount" htmlFor="ef-amount" required error={errors.amount?.message}>
-          <Controller
-            control={control}
-            name="amount"
-            render={({ field }) => <CurrencyInput id="ef-amount" name={field.name} value={field.value} onChange={field.onChange} onBlur={field.onBlur} />}
-          />
-        </FormField>
         <FormField label="Category" htmlFor="ef-category" required error={errors.category?.message}>
           <Select
             id="ef-category"
@@ -154,27 +197,94 @@ export function ExpenseFormModal({ expense, onSaved, onClose }: ExpenseFormModal
                   setTypeTouched(touched);
                 }
                 const type = defaultTypeOf(e.target.value);
-                if (type && !touched) setValue("type", type, { shouldDirty: true });
+                if (type && !touched) setValue("type", type, { shouldDirty: true, shouldValidate: !!errors.type });
               },
             })}
           >
             <option value="">{categories.isPending ? "Loading categories..." : "Choose a category"}</option>
-            {categories.data?.map((c) => (
-              <option key={c.key} value={c.key}>
-                {c.label}
-              </option>
-            ))}
-          </Select>
-        </FormField>
-        <FormField label="Type" htmlFor="ef-type" required error={errors.type?.message} help="Set from the category; change it if needed.">
-          <Select id="ef-type" {...register("type", { onChange: () => setTypeTouched(true) })}>
-            {labelOptions(expenseTypeLabels).map((o) => (
+            {formOptions(categories.data, expense ? { key: expense.category, label: expense.categoryLabel } : null).map((o) => (
               <option key={o.value} value={o.value}>
                 {o.label}
               </option>
             ))}
           </Select>
         </FormField>
+        <FormField label="Type" htmlFor="ef-type" required error={errors.type?.message} help="Set from the category; change it if needed.">
+          <Select id="ef-type" {...register("type", { onChange: () => setTypeTouched(true) })}>
+            <option value="">{types.isPending ? "Loading types..." : "Choose a category first"}</option>
+            {formOptions(types.data, expense ? { key: expense.type, label: expense.typeLabel } : null).map((o) => (
+              <option key={o.value} value={o.value}>
+                {o.label}
+              </option>
+            ))}
+          </Select>
+        </FormField>
+        <FormField label="Work type" htmlFor="ef-work" error={errors.workType?.message}>
+          <Select id="ef-work" {...register("workType")}>
+            <option value="">{workTypes.isPending ? "Loading work types..." : "Not set"}</option>
+            {workTypes.data?.map((w) => (
+              <option key={w.key} value={w.key}>
+                {w.label}
+              </option>
+            ))}
+          </Select>
+        </FormField>
+
+        <FormField label="Hours" htmlFor="ef-hours" error={errors.hours?.message} help="Optional, with the hourly rate.">
+          <Input id="ef-hours" inputMode="decimal" autoComplete="off" placeholder="e.g. 1.75" {...register("hours", { onChange: recompute })} />
+        </FormField>
+        <FormField label="Hourly rate" htmlFor="ef-rate" error={errors.hourlyRate?.message}>
+          <Controller
+            control={control}
+            name="hourlyRate"
+            render={({ field }) => (
+              <CurrencyInput
+                id="ef-rate"
+                name={field.name}
+                value={field.value}
+                onChange={(v) => {
+                  field.onChange(v);
+                  recompute();
+                }}
+                onBlur={field.onBlur}
+              />
+            )}
+          />
+        </FormField>
+        {line && (
+          <p className="m-0 text-small text-text-secondary md:col-span-2" aria-live="polite">
+            <span className="tabular font-semibold text-text-primary">{line}</span>
+          </p>
+        )}
+
+        <FormField
+          label="Amount"
+          htmlFor="ef-amount"
+          required={!amountLocked}
+          error={errors.amount?.message}
+          help={amountLocked ? "Worked out from hours × rate." : clearsHoursRate ? "Changing the amount clears hours × rate." : undefined}
+        >
+          <Controller
+            control={control}
+            name="amount"
+            render={({ field }) => (
+              <CurrencyInput
+                id="ef-amount"
+                name={field.name}
+                value={amountLocked && computed !== null ? centsToAmount(computed) : field.value}
+                onChange={field.onChange}
+                onBlur={field.onBlur}
+                readOnly={amountLocked}
+                aria-readonly={amountLocked || undefined}
+                className={amountLocked ? "bg-surface-2" : undefined}
+              />
+            )}
+          />
+        </FormField>
+        <FormField label="Paid on" htmlFor="ef-paid" error={errors.paidOn?.message} help="Leave empty if it isn't paid yet.">
+          <Input id="ef-paid" type="date" {...register("paidOn")} />
+        </FormField>
+
         {ticket ? (
           <>
             {/* From a maintenance ticket: property and unit follow the ticket (409 otherwise), so they show read-only and keep their saved values. */}
@@ -210,8 +320,9 @@ export function ExpenseFormModal({ expense, onSaved, onClose }: ExpenseFormModal
             </FormField>
           </>
         )}
-        <FormField label="Vendor" htmlFor="ef-vendor" error={errors.vendorId?.message}>
-          <Select id="ef-vendor" {...register("vendorId")}>
+
+        <FormField label="Vendor" htmlFor="ef-vendor" error={errors.vendorId?.message} className="md:col-span-2">
+          <Select id="ef-vendor" {...register("vendorId", { onChange: (e: { target: { value: string } }) => onVendorChange(e.target.value) })}>
             <option value="">{vendors.isPending ? "Loading vendors..." : "No vendor"}</option>
             {vendorOptions.map((v) => (
               <option key={v.id} value={v.id}>
@@ -220,6 +331,12 @@ export function ExpenseFormModal({ expense, onSaved, onClose }: ExpenseFormModal
             ))}
           </Select>
         </FormField>
+        {!expense && (
+          <div className="md:col-span-2">
+            <ExpenseFilesField field="invoiceFiles" label="Invoices" files={files} onChange={setFiles} disabled={isSubmitting} />
+          </div>
+        )}
+
         <FormField label="Payment method" htmlFor="ef-method" error={errors.paymentMethod?.message}>
           <Select id="ef-method" {...register("paymentMethod")}>
             <option value="">Not set</option>
@@ -230,12 +347,21 @@ export function ExpenseFormModal({ expense, onSaved, onClose }: ExpenseFormModal
             ))}
           </Select>
         </FormField>
-        <FormField label="Reference" htmlFor="ef-reference" error={errors.reference?.message} help={referenceHint(paymentMethod) ?? "Vendor invoice or other number."} className="md:col-span-2">
+        <FormField label="Reference" htmlFor="ef-reference" error={errors.reference?.message} help={referenceHint(paymentMethod) ?? "Vendor invoice or other number."}>
           <Input id="ef-reference" autoComplete="off" {...register("reference")} />
         </FormField>
+        {!expense && (
+          <div className="md:col-span-2">
+            <ExpenseFilesField field="paymentFiles" label="Payment slips / receipts" files={files} onChange={setFiles} disabled={isSubmitting} />
+          </div>
+        )}
+
         <FormField label="Notes" htmlFor="ef-notes" error={errors.notes?.message} className="md:col-span-2">
           <Textarea id="ef-notes" {...register("notes")} />
         </FormField>
+        {!expense && totalBytes(files) > 0 && (
+          <Caption className="md:col-span-2">Files together: {formatFileSize(totalBytes(files))} of 50 MB. They are saved with the expense, all or nothing.</Caption>
+        )}
       </form>
     </Modal>
   );

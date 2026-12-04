@@ -14,6 +14,12 @@ export type ExpenseFilters = {
   from: string;
   to: string;
   voided: "0" | "1";
+  /** A work type key, or "all". */
+  workType: string;
+  /** "1": paid (paidOn set), "0": unpaid. */
+  paid: "all" | "1" | "0";
+  /** "1": deductible types, "0": not deductible. */
+  deductible: "all" | "1" | "0";
 };
 
 export const initialExpenseFilters: ExpenseFilters = {
@@ -25,6 +31,9 @@ export const initialExpenseFilters: ExpenseFilters = {
   from: "",
   to: "",
   voided: "0",
+  workType: "all",
+  paid: "all",
+  deductible: "all",
 };
 
 export const EXPENSE_STATUSES: ExpenseStatus[] = ["PENDING_APPROVAL", "APPROVED", "REJECTED"];
@@ -35,7 +44,7 @@ export const EXPENSE_PAGE_SIZE = 25;
 const isDate = (v: string) => /^\d{4}-\d{2}-\d{2}$/.test(v);
 
 /** Allowed URL values per filter. Category and vendor are checked against their lists once loaded. */
-export function expenseFilterValues(opts: { isOwner: boolean; categories?: string[]; vendors?: string[] }) {
+export function expenseFilterValues(opts: { isOwner: boolean; categories?: string[]; vendors?: string[]; workTypes?: string[] }) {
   const inList = (list?: string[]) => (v: string) => (list ? list.includes(v) : undefined);
   return {
     portfolio: opts.isOwner ? ["0", "1"] : ["0"],
@@ -46,12 +55,15 @@ export function expenseFilterValues(opts: { isOwner: boolean; categories?: strin
     from: isDate,
     to: isDate,
     voided: ["0", "1"],
+    workType: inList(opts.workTypes),
+    paid: ["all", "1", "0"],
+    deductible: ["all", "1", "0"],
   };
 }
 
 /** Filters the user changed (search not counted; from / to are part of the range): the phone "Filters" count. */
 export function activeExpenseFilterCount(f: ExpenseFilters): number {
-  const keys = ["portfolio", "category", "vendor", "status", "range", "voided"] as const;
+  const keys = ["portfolio", "category", "vendor", "status", "range", "voided", "workType", "paid", "deductible"] as const;
   return keys.filter((k) => f[k] !== initialExpenseFilters[k]).length;
 }
 
@@ -96,6 +108,9 @@ export function expenseQuery(input: ExpenseQueryInput): ExpenseListQuery {
   if (f.vendor !== "all") q.vendorId = f.vendor;
   if (f.status !== "all") q.status = f.status;
   if (f.voided === "1") q.includeVoided = true;
+  if (f.workType !== "all") q.workType = f.workType;
+  if (f.paid !== "all") q.paid = f.paid === "1";
+  if (f.deductible !== "all") q.taxDeductible = f.deductible === "1";
   if (sort && (sort.key === "date" || sort.key === "amount")) {
     if (sort.key !== "date") q.sort = sort.key;
     if (sort.direction !== "desc") q.order = sort.direction;

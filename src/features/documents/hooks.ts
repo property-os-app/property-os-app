@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient, type QueryClient } from "@tansta
 import { ApiError, apiFetch, errorText } from "@/lib/api";
 import type { FileRule } from "@/lib/files";
 import { documentKeys } from "@/features/documents/keys";
+import { expenseKeys } from "@/features/expenses/keys";
 import { leaseKeys } from "@/features/leases/keys";
 import { showInTab, type ViewTab } from "@/features/documents/view";
 import type { Document, DocumentCategories, DocumentDownload, DocumentRef, ListedDocument } from "@/types/document";
@@ -42,10 +43,12 @@ export function useDocuments(target: DocumentRef, options: { enabled?: boolean }
   });
 }
 
-/** Refreshes that record's list. A lease's documents are in its unit's list too; a payment's also in its lease's, and counted in the ledger. */
+/** Refreshes that record's list. A lease's documents are in its unit's list too; a payment's also in its lease's, and counted in the ledger; an expense's are counted on the expense. */
 function refreshDocuments(qc: QueryClient, target: DocumentRef) {
   void qc.invalidateQueries({ queryKey: documentKeys.list(target) });
   if (target.owner === "leases" || target.owner === "payments") void qc.invalidateQueries({ queryKey: documentKeys.units });
+  // An expense shows its documentCount (drawer, list).
+  if (target.owner === "expenses") void qc.invalidateQueries({ queryKey: expenseKeys.all });
   if (target.owner === "payments") {
     void qc.invalidateQueries({ queryKey: documentKeys.list({ owner: "leases", ownerId: target.leaseId }) });
     void qc.invalidateQueries({ queryKey: leaseKeys.ledger(target.leaseId) });

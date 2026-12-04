@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { useSearchParams } from "react-router";
 import { Plus } from "lucide-react";
-import { Button, Caption, Checkbox, Dash, Input, Select, Skeleton } from "@/components/atoms";
+import { Button, Caption, Checkbox, Dash, Input, Select, Skeleton, Small } from "@/components/atoms";
 import { FilterChip, FormField, KpiCard, SearchInput } from "@/components/molecules";
 import { KpiRow, PageHeader, Pagination, Toolbar } from "@/components/organisms";
 import { errorText } from "@/lib/api";
@@ -30,7 +30,8 @@ import {
   type ExpenseFilters,
 } from "@/features/expenses/expenseQuery";
 import { ExpensesTable } from "@/features/expenses/ExpensesTable";
-import { useCategoryLabel, useExpenseCategories, useExpenses, useExpenseSummary } from "@/features/expenses/hooks";
+import { filterOptions } from "@/features/expenses/catalog";
+import { useExpenseCategories, useExpenses, useExpenseSummary, useWorkTypes } from "@/features/expenses/hooks";
 import { useProperties } from "@/features/properties/hooks";
 import { useScope } from "@/features/scope/scopeContext";
 import { FilterGroup, MobileFilters, SortSelect, type SortOption } from "@/features/shared/MobileFilters";
@@ -62,9 +63,10 @@ export function ExpensesPage() {
   const canRecord = can(user, "expense.record");
   const { propertyId: scope, setPropertyId } = useScope();
   const properties = useProperties();
-  const categories = useExpenseCategories();
-  const categoryLabel = useCategoryLabel();
+  // Archived ones too: old expenses keep them, so the filter offers them.
+  const categories = useExpenseCategories({ includeArchived: true });
   const vendors = useVendors();
+  const workTypes = useWorkTypes();
   const isMobile = useIsMobile();
   const [view, setView] = useListView("expenses", "table");
   const [params, setParams] = useSearchParams();
@@ -73,7 +75,12 @@ export function ExpensesPage() {
 
   const table = useServerTable<ExpenseFilters>({
     initialFilters: initialExpenseFilters,
-    filterValues: expenseFilterValues({ isOwner, categories: categories.data?.map((c) => c.key), vendors: vendors.data?.map((v) => v.id) }),
+    filterValues: expenseFilterValues({
+      isOwner,
+      categories: categories.data?.map((c) => c.key),
+      vendors: vendors.data?.map((v) => v.id),
+      workTypes: workTypes.data?.map((w) => w.key),
+    }),
     sortKeys: EXPENSE_SORT_KEYS,
     initialSort: DEFAULT_EXPENSE_SORT,
   });
@@ -165,9 +172,9 @@ export function ExpensesPage() {
   const categorySelect = (id?: string) => (
     <Select id={id} aria-label={id ? undefined : "Category"} value={filters.category} onChange={(e) => table.setFilter("category", e.target.value)}>
       <option value="all">All categories</option>
-      {categories.data?.map((c) => (
-        <option key={c.key} value={c.key}>
-          {c.label}
+      {filterOptions(categories.data).map((o) => (
+        <option key={o.value} value={o.value}>
+          {o.label}
         </option>
       ))}
     </Select>
@@ -190,6 +197,30 @@ export function ExpensesPage() {
           {expenseStatusLabels[st]}
         </option>
       ))}
+    </Select>
+  );
+  const workTypeSelect = (id?: string) => (
+    <Select id={id} aria-label={id ? undefined : "Work type"} value={filters.workType} onChange={(e) => table.setFilter("workType", e.target.value)}>
+      <option value="all">All work types</option>
+      {workTypes.data?.map((w) => (
+        <option key={w.key} value={w.key}>
+          {w.label}
+        </option>
+      ))}
+    </Select>
+  );
+  const paidSelect = (id?: string) => (
+    <Select id={id} aria-label={id ? undefined : "Paid"} value={filters.paid} onChange={(e) => table.setFilter("paid", e.target.value as ExpenseFilters["paid"])}>
+      <option value="all">Paid and unpaid</option>
+      <option value="1">Paid</option>
+      <option value="0">Unpaid</option>
+    </Select>
+  );
+  const deductibleSelect = (id?: string) => (
+    <Select id={id} aria-label={id ? undefined : "Tax treatment"} value={filters.deductible} onChange={(e) => table.setFilter("deductible", e.target.value as ExpenseFilters["deductible"])}>
+      <option value="all">Deductible or not</option>
+      <option value="1">Deductible</option>
+      <option value="0">Not deductible</option>
     </Select>
   );
   const rangeSelect = (id?: string) => (
@@ -243,7 +274,7 @@ export function ExpensesPage() {
         />
         <KpiCard
           label="Largest category"
-          value={kpi(s ? (s.largestCategory ? <span className="block text-h1">{categoryLabel(s.largestCategory.category)}</span> : <Dash />) : null)}
+          value={kpi(s ? (s.largestCategory ? <span className="block text-h1">{s.largestCategory.label}</span> : <Dash />) : null)}
           note={s ? (s.largestCategory ? `${formatPercent(s.largestCategory.percent)} of the total · ${formatCurrency(s.largestCategory.total)}` : "No approved expenses yet") : undefined}
         />
         <KpiCard label="Average monthly" value={kpi(s ? formatCurrency(s.averageMonthly) : null)} note={s ? `over ${plural(months, "month")}` : undefined} />
@@ -255,6 +286,12 @@ export function ExpensesPage() {
           onClick={s && s.pending.count > 0 ? () => table.setFilter("status", "PENDING_APPROVAL") : undefined}
         />
       </KpiRow>
+      {s && (
+        <Small>
+          <span className="font-semibold text-text-primary">Deductible {formatCurrency(s.deductibleTotal)}</span> · Not deductible {formatCurrency(s.nonDeductibleTotal)}
+          <span className="text-text-muted"> ({period}, approved)</span>
+        </Small>
+      )}
       {portfolio && <Caption>The cards cover every property: the summary can't be limited to portfolio-wide expenses yet.</Caption>}
 
       {isMobile ? (
@@ -277,6 +314,15 @@ export function ExpensesPage() {
             <FormField label="Status" htmlFor="expenses-status">
               {statusSelect("expenses-status")}
             </FormField>
+            <FormField label="Work type" htmlFor="expenses-work">
+              {workTypeSelect("expenses-work")}
+            </FormField>
+            <FormField label="Paid" htmlFor="expenses-paid">
+              {paidSelect("expenses-paid")}
+            </FormField>
+            <FormField label="Tax treatment" htmlFor="expenses-deductible">
+              {deductibleSelect("expenses-deductible")}
+            </FormField>
             <FilterGroup label="Voided">{voidedToggle}</FilterGroup>
             <SortSelect id="expenses-sort" sort={table.sort} onSortChange={table.setSort} options={sortOptions} />
           </MobileFilters>
@@ -288,6 +334,9 @@ export function ExpensesPage() {
           <div className="w-48">{categorySelect()}</div>
           <div className="w-44">{vendorSelect()}</div>
           <div className="w-40">{statusSelect()}</div>
+          <div className="w-40">{workTypeSelect()}</div>
+          <div className="w-40">{paidSelect()}</div>
+          <div className="w-44">{deductibleSelect()}</div>
           <div className="w-40">{rangeSelect()}</div>
           {customDates("expenses-d")}
           {pendingChip}
@@ -318,7 +367,6 @@ export function ExpensesPage() {
             footer={pagination}
             totals={list.data?.totals}
             updating={list.isPlaceholderData}
-            categoryLabel={categoryLabel}
             onOpen={(e) => setOpen(e.id)}
           />
         </div>
@@ -330,7 +378,6 @@ export function ExpensesPage() {
             error={summary.isError ? summary.error : null}
             onRetry={() => void summary.refetch()}
             periodLabel={capitalize(period)}
-            categoryLabel={categoryLabel}
           />
         </div>
       </div>

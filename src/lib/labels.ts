@@ -7,7 +7,7 @@ import { statusLabel } from "@/components/molecules/StatusBadge";
 import type { UserRole } from "@/types/auth";
 import type { LeaseStatus, PaymentFrequency, SignatureStatus } from "@/types/lease";
 import type { MaintenancePriority, MaintenanceStatus } from "@/types/maintenance";
-import type { ExpenseStatus, ExpenseType } from "@/types/expense";
+import type { ExpenseStatus } from "@/types/expense";
 import type { ChargeType, LedgerEntryKind, SelectablePaymentMethod } from "@/types/ledger";
 import type { PropertyType } from "@/types/property";
 import type { RentRollStatus } from "@/types/rentRoll";
@@ -118,11 +118,6 @@ export const rentStatusLabels: Record<RentRollStatus, string> = statusLabel.rent
 export const ledgerKindLabels: Record<LedgerEntryKind, string> = {
   CHARGE: "Charge",
   PAYMENT: "Payment",
-};
-
-export const expenseTypeLabels: Record<ExpenseType, string> = {
-  OPERATING: "Operating",
-  CAPITAL: "Capital",
 };
 
 export const expenseStatusLabels: Record<ExpenseStatus, string> = statusLabel.approval;

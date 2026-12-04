@@ -73,3 +73,22 @@ describe("activeExpenseFilterCount", () => {
     expect(activeExpenseFilterCount({ ...initialExpenseFilters, range: "custom", from: "2026-01-01", to: "2026-02-01", status: "APPROVED" })).toBe(2);
   });
 });
+
+describe("work type, paid and deductible filters", () => {
+  it("send workType, paid and taxDeductible as booleans", () => {
+    const q = expenseQuery({ ...base, filters: { ...initialExpenseFilters, workType: "LAWN", paid: "0", deductible: "1" } });
+    expect(q).toMatchObject({ workType: "LAWN", paid: false, taxDeductible: true });
+    const q2 = expenseQuery({ ...base, filters: { ...initialExpenseFilters, paid: "1", deductible: "0" } });
+    expect(q2).toMatchObject({ paid: true, taxDeductible: false });
+  });
+  it("leave them out by default and count them as filters", () => {
+    const q = expenseQuery(base);
+    expect(q).not.toHaveProperty("workType");
+    expect(q).not.toHaveProperty("paid");
+    expect(q).not.toHaveProperty("taxDeductible");
+    expect(activeExpenseFilterCount({ ...initialExpenseFilters, workType: "LAWN", paid: "0", deductible: "1" })).toBe(3);
+  });
+  it("keep them out of the summary query", () => {
+    expect(expenseSummaryQuery({ ...base, filters: { ...initialExpenseFilters, paid: "0" } })).not.toHaveProperty("paid");
+  });
+});
