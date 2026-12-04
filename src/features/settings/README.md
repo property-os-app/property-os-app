@@ -25,11 +25,15 @@ Settings: the General tab (theme, saved on this device, no API), the Lease templ
 - `SettingsTab`: `"general" | "users" | "billing" | "templates" | "expense-categories" | "expense-types" | "audit-log"`.
 
 ## ExpenseListPage.tsx
-- `ExpenseCategoriesPage`, `ExpenseTypesPage`: `/settings/expense-categories` and `/settings/expense-types`, Owner only (others go to `/settings`). The list in order with up / down buttons (saved with PUT /order, optimistic), "Built-in" / "Archived" badges, the default type or deductible flag, "Used by N expenses"; "Show archived (n)". Kebab: Edit (label; a category's default type; a custom type's deductible: a built-in's can't change), Archive / Unarchive, Delete (custom items only; a 409 shows the message with "Archive instead"). Add opens the same modal.
+- `ExpenseCategoriesPage`, `ExpenseTypesPage`: `/settings/expense-categories` and `/settings/expense-types`, Owner only (others go to `/settings`). The list in order with up / down buttons (saved with PUT /order, optimistic), "Built-in" / "Archived" badges, the default type or deductible flag, "Used by N expenses"; "Show archived (n)". Kebab: Edit (label; a category's default type; a custom type's deductible: a built-in's can't change), Archive / Unarchive, Delete (custom items only; a 409 shows the message with "Archive instead"). Add opens the same modal (`ListItemModal`).
+
+## ListItemModal.tsx
+- `ListItemModal({ list, item, types, onClose, onCreated?, onExists? })`: add or edit a category (label, default type) or a type (label, Tax deductible; fixed on built-ins, with a warning when a used custom type changes). Backend errors under their field or on top. `onCreated(item)`: after an add. `onExists({ label, archived })`: an add that hits the 409 "already exists" goes to the caller instead of showing the error (the expense form selects the existing one).
 
 ## expenseLists.ts
 - `moveKey(all, visible, key, direction)`: the full new order after moving one visible item past its visible neighbour (null at an end). `orderByKeys(items, keys)`: items in that order.
 - `LIST_WORDS`: "category" / "type" words per list. `usageText(count)`: "Not used yet" / "Used by 3 expenses". `suggestsArchive(message)`: the 409 asks to archive instead.
+- `isCategory(item)`: a category, not a type. `alreadyExists(message)`: the 409 label clash → `{ archived }`, else null. `findByLabel(items, label)`: the item with that label, ignoring case and spaces.
 
 ## AuditLogPage.tsx
 - `AuditLogPage`: `/settings/audit-log`, Owner only. GET /audit-log newest first, 25 per page. Filters: Record type, From / To (a reversed range shows an error and doesn't load), "Only this record" chip, Clear all. Table from md (When / who, Action badge, Record (links to `/expenses/<id>` with `from: "audit-log"`; "(deleted)" on the delete entry), Changes, wrapping so it fits), cards on phones. Loading, empty and error states.
@@ -89,6 +93,6 @@ Settings: the General tab (theme, saved on this device, no API), the Lease templ
 
 ## Tests (`npm test`)
 - `access.test.ts`: `groupCatalog`, `defaultKeys`, `sameSet`, `managerPropertyNames`, `scopeText`.
-- `expenseLists.test.ts`: `moveKey` (with archived items hidden, ends), `orderByKeys`, `usageText`, `suggestsArchive`.
+- `expenseLists.test.ts`: `moveKey` (with archived items hidden, ends), `orderByKeys`, `usageText`, `suggestsArchive`, `alreadyExists` (archived or not), `findByLabel`, `isCategory`.
 - `auditText.test.ts`: action labels, value formatting, change lines in form order, deleted summary, record number.
 - `billing.test.ts`: `billOnDate` (across months and years), `leadDaysExample` (14 → "Due Nov 1 → billed Oct 18", 1, 28, year change), the 1–28 options.

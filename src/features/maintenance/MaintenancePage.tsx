@@ -5,7 +5,8 @@ import { Button, Checkbox, Dash, Select, Skeleton } from "@/components/atoms";
 import { FilterChip, FormField, KpiCard, SearchInput } from "@/components/molecules";
 import { KpiRow, PageHeader, Pagination, Toolbar } from "@/components/organisms";
 import { errorText } from "@/lib/api";
-import { formatCompactCurrency, formatCurrency, todayISO } from "@/lib/format";
+import { formatCompactCurrency, formatCurrency, todayISO, todayUTC } from "@/lib/format";
+import { averageNote } from "@/features/shared/averageNote";
 import { priorityLabels, ticketStatusLabels, plural } from "@/lib/labels";
 import { useIsMobile } from "@/lib/useIsMobile";
 import { serverPageSummary, useServerTable } from "@/lib/useServerTable";
@@ -280,7 +281,7 @@ export function MaintenancePage() {
           note={
             s ? (
               <>
-                {formatCompactCurrency(s.cost.averageMonthly)} / mo avg
+                {s.cost.averageMonthly === null ? averageNote(s.cost.averageMonths, s, todayUTC()) : `${formatCompactCurrency(s.cost.averageMonthly)} / mo avg, ${averageNote(s.cost.averageMonths, s, todayUTC())}`}
                 {s.cost.pending.count > 0 && (
                   <span className="block">
                     + {formatCurrency(s.cost.pending.total)} pending approval ({s.cost.pending.count})

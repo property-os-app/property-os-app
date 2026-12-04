@@ -176,8 +176,10 @@ export interface ExpenseSummary {
   previousPeriod: { from: string; to: string; total: string };
   /** 1 decimal; null when the previous total is 0. */
   changePercent: number | null;
-  /** total ÷ calendar months from..to (both counted). */
-  averageMonthly: string;
+  /** total ÷ averageMonths, 2 decimals; null when averageMonths is 0. */
+  averageMonthly: string | null;
+  /** Calendar months from `from` to the earlier of `to` and today (UTC), both counted, this month as started; 0 when `from` is after today. */
+  averageMonths: number;
   largestCategory: CategoryTotal | null;
   /** Every PENDING_APPROVAL expense in scope, ignoring the dates. */
   pending: { count: number; total: string };

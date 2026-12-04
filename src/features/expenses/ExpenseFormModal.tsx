@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Controller, useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Button, Caption, CurrencyInput, Input, Select, Textarea } from "@/components/atoms";
@@ -31,7 +31,12 @@ import { useProperties } from "@/features/properties/hooks";
 import { useScope } from "@/features/scope/scopeContext";
 import { useUnits } from "@/features/units/hooks";
 import { useVendors } from "@/features/vendors/hooks";
-import type { Expense } from "@/types/expense";
+import { findByLabel, LIST_WORDS } from "@/features/settings/expenseLists";
+import { ListItemModal } from "@/features/settings/ListItemModal";
+import type { Expense, ExpenseListKind } from "@/types/expense";
+
+/** The "+ Add new category…" / "+ Add new type…" option at the bottom of the Category and Type selects (Owner only). */
+const ADD_NEW = "__add_new__";
 
 export interface ExpenseFormModalProps {
   /** Edit this expense (only when its allowedActions.edit); without it the modal records a new one. */
@@ -65,6 +70,11 @@ export function ExpenseFormModal({ expense, onSaved, onClose }: ExpenseFormModal
   const create = useCreateExpense();
   const update = useUpdateExpense();
   const [formErrors, setFormErrors] = useState<string[]>([]);
+  // "+ Add new…" (Owner): which list's modal is open, and the note under that field afterwards ("already exists, selected").
+  const [adding, setAdding] = useState<ExpenseListKind | null>(null);
+  const [listNote, setListNote] = useState<{ list: ExpenseListKind; text: string } | null>(null);
+  // A new item to select once the refreshed list renders its option (a select can't show a value it has no option for).
+  const pendingPick = useRef<{ list: ExpenseListKind; key: string } | null>(null);
 
   const defaultTypeOf = (key: string) => categories.data?.find((c) => c.key === key)?.defaultType;
   // Picked by hand: keep the type when the category changes. On edit it is decided on the first category change (once the
@@ -150,6 +160,74 @@ export function ExpenseFormModal({ expense, onSaved, onClose }: ExpenseFormModal
   const loadError = [categories, types, workTypes, properties, vendors].find((q) => q.isError);
   const submitLabel = isSubmitting ? "Saving..." : !expense ? (isOwner ? "Add expense" : "Send for approval") : resubmits ? "Save and resubmit" : "Save changes";
 
+  /** A category picked: the type follows its default unless the user picked a type by hand. */
+  const followCategory = (key: string) => {
+    let touched = typeTouched;
+    if (touched === null) {
+      touched = expense ? expense.type !== (defaultTypeOf(expense.category) ?? expense.type) : false;
+      setTypeTouched(touched);
+    }
+    const type = defaultTypeOf(key);
+    if (type && !touched) setValue("type", type, { shouldDirty: true, shouldValidate: !!errors.type });
+  };
+  const categoryField = register("category", { onChange: (e: { target: { value: string } }) => followCategory(e.target.value) });
+  const typeField = register("type", { onChange: () => setTypeTouched(true) });
+
+  /** "+ Add new…" keeps the current choice in the select and opens the add modal; any other option goes to the form as usual. */
+  const pickOrAdd =
+    (list: ExpenseListKind, onChange: (e: React.ChangeEvent<HTMLSelectElement>) => unknown) => (e: React.ChangeEvent<HTMLSelectElement>) => {
+      setListNote(null);
+      if (e.target.value === ADD_NEW) {
+        e.target.value = getValues(list === "categories" ? "category" : "type");
+        setAdding(list);
+        return;
+      }
+      void onChange(e);
+    };
+
+  /** Put a category (its default type follows) or a type in the form. Its option must already be on screen. */
+  const apply = (list: ExpenseListKind, key: string) => {
+    if (list === "categories") {
+      setValue("category", key, { shouldDirty: true, shouldValidate: true });
+      followCategory(key);
+    } else {
+      setValue("type", key, { shouldDirty: true, shouldValidate: true });
+      setTypeTouched(true);
+    }
+  };
+  const hasKey = (list: ExpenseListKind, key: string) => (list === "categories" ? categories.data : types.data)?.some((i) => i.key === key) ?? false;
+
+  /** Select a category or type by key: at once when it is listed, else after its list is refreshed and rendered (the effect below). */
+  const select = (list: ExpenseListKind, key: string) => {
+    if (hasKey(list, key)) return apply(list, key);
+    pendingPick.current = { list, key };
+    void (list === "categories" ? categories.refetch() : types.refetch());
+  };
+
+  /** 409 "already exists": select the existing one (an archived one can't be picked: say where to unarchive it). */
+  const onExists = async (list: ExpenseListKind, label: string, archived: boolean) => {
+    setAdding(null);
+    const words = LIST_WORDS[list];
+    if (archived) {
+      setListNote({ list, text: `"${label}" already exists but is archived. Unarchive it in Settings › ${words.title} to use it.` });
+      return;
+    }
+    const existing = list === "categories" ? findByLabel((await categories.refetch()).data, label) : findByLabel((await types.refetch()).data, label);
+    if (!existing) return setListNote({ list, text: `"${label}" already exists.` });
+    select(list, existing.key);
+    setListNote({ list, text: `"${existing.label}" already exists, so it's selected.` });
+  };
+
+  // After a refreshed list renders: select the item waiting for its option.
+  useEffect(() => {
+    const pick = pendingPick.current;
+    if (!pick || !hasKey(pick.list, pick.key)) return;
+    pendingPick.current = null;
+    apply(pick.list, pick.key);
+    // apply and hasKey read the latest render; only a refreshed list should run this.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [categories.data, types.data]);
+
   return (
     <Modal
       open
@@ -186,37 +264,38 @@ export function ExpenseFormModal({ expense, onSaved, onClose }: ExpenseFormModal
         <FormField label="Date" htmlFor="ef-date" required error={errors.date?.message}>
           <Input id="ef-date" type="date" {...register("date")} />
         </FormField>
-        <FormField label="Category" htmlFor="ef-category" required error={errors.category?.message}>
-          <Select
-            id="ef-category"
-            {...register("category", {
-              onChange: (e: { target: { value: string } }) => {
-                let touched = typeTouched;
-                if (touched === null) {
-                  touched = expense ? expense.type !== (defaultTypeOf(expense.category) ?? expense.type) : false;
-                  setTypeTouched(touched);
-                }
-                const type = defaultTypeOf(e.target.value);
-                if (type && !touched) setValue("type", type, { shouldDirty: true, shouldValidate: !!errors.type });
-              },
-            })}
-          >
+        <FormField
+          label="Category"
+          htmlFor="ef-category"
+          required
+          error={errors.category?.message}
+          help={listNote?.list === "categories" ? listNote.text : undefined}
+        >
+          <Select id="ef-category" {...categoryField} onChange={pickOrAdd("categories", categoryField.onChange)}>
             <option value="">{categories.isPending ? "Loading categories..." : "Choose a category"}</option>
             {formOptions(categories.data, expense ? { key: expense.category, label: expense.categoryLabel } : null).map((o) => (
               <option key={o.value} value={o.value}>
                 {o.label}
               </option>
             ))}
+            {isOwner && categories.data && <option value={ADD_NEW}>+ Add new category…</option>}
           </Select>
         </FormField>
-        <FormField label="Type" htmlFor="ef-type" required error={errors.type?.message} help="Set from the category; change it if needed.">
-          <Select id="ef-type" {...register("type", { onChange: () => setTypeTouched(true) })}>
+        <FormField
+          label="Type"
+          htmlFor="ef-type"
+          required
+          error={errors.type?.message}
+          help={listNote?.list === "types" ? listNote.text : "Set from the category; change it if needed."}
+        >
+          <Select id="ef-type" {...typeField} onChange={pickOrAdd("types", typeField.onChange)}>
             <option value="">{types.isPending ? "Loading types..." : "Choose a category first"}</option>
             {formOptions(types.data, expense ? { key: expense.type, label: expense.typeLabel } : null).map((o) => (
               <option key={o.value} value={o.value}>
                 {o.label}
               </option>
             ))}
+            {isOwner && types.data && <option value={ADD_NEW}>+ Add new type…</option>}
           </Select>
         </FormField>
         <FormField label="Work type" htmlFor="ef-work" error={errors.workType?.message}>
@@ -363,6 +442,20 @@ export function ExpenseFormModal({ expense, onSaved, onClose }: ExpenseFormModal
           <Caption className="md:col-span-2">Files together: {formatFileSize(totalBytes(files))} of 50 MB. They are saved with the expense, all or nothing.</Caption>
         )}
       </form>
+      {adding && (
+        <ListItemModal
+          list={adding}
+          item={null}
+          types={types.data}
+          onClose={() => setAdding(null)}
+          onCreated={(item) => {
+            const list = adding;
+            setAdding(null);
+            select(list, item.key);
+          }}
+          onExists={({ label, archived }) => void onExists(adding, label, archived)}
+        />
+      )}
     </Modal>
   );
 }

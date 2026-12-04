@@ -2,7 +2,7 @@
  * The Expenses period: a calendar year (the default), a month, or a custom From / To range, kept in the URL
  * (?period=month&month=2026-11, ?year=2025, ?period=custom&from=…&to=…). Pure string math on "YYYY-MM-DD" (unit-tested).
  */
-import { centsToAmount, formatDate, formatShortDate, parseDateOnly, toCents } from "@/lib/format";
+import { formatDate, formatShortDate, parseDateOnly } from "@/lib/format";
 
 export type PeriodKind = "year" | "month" | "custom";
 export const PERIOD_KINDS: PeriodKind[] = ["year", "month", "custom"];
@@ -149,28 +149,4 @@ export function switchPeriod(f: PeriodFilters, to: "month" | "year", today: stri
 export function setCustom(range: DateRange): PeriodFilters {
   const r = customRange(range)!;
   return { period: "custom", year: "", month: "", from: r.from, to: r.to };
-}
-
-/** Calendar months from..to, both counted (Jan 1 – Oct 28 = 10), like the summary's averageMonthly. 0 when invalid. */
-export function monthsInRange(range: DateRange): number {
-  const a = parseDateOnly(range.from);
-  const b = parseDateOnly(range.to);
-  if (!a || !b) return 0;
-  return Math.max(0, (b.y - a.y) * 12 + (b.m - a.m) + 1);
-}
-
-/**
- * The months the average is spread over. A period that runs past today counts only up to today (this month as one),
- * so the average isn't understated: this year on Mar 15 = 3 months "so far". A past period counts all its months.
- */
-export function averageMonths(range: DateRange, today: string): { months: number; soFar: boolean } {
-  if (range.to > today && range.from <= today) return { months: monthsInRange({ from: range.from, to: today }), soFar: true };
-  return { months: monthsInRange(range), soFar: false };
-}
-
-/** total ÷ months in integer cents (rounded to the cent), as a money number. null when there are no months or the total is invalid. */
-export function averagePerMonth(total: string, months: number): number | null {
-  const cents = toCents(total);
-  if (!months || Number.isNaN(cents)) return null;
-  return centsToAmount(Math.round(cents / months));
 }

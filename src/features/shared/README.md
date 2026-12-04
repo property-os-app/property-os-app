@@ -76,9 +76,13 @@ Phone (under md) toolbar pieces; desktop toolbars use only the compact `SortSele
 - `PeriodPicker(props)`: ‹ label › with the middle button back to the current month / year (or `currentTitle` for another action); the middle button is at least 176px so "September 2026" and "2026" take the same space. `PeriodPickerProps`, `PeriodUnit`. Used by the Rent Roll and Expenses headers.
 - `PeriodUnitSwitch({ value, onChange, label })`: the Month | Year `SegmentedControl` (full width on phones); the caller decides what switching does to the URL.
 
+## averageNote.ts
+- `averageNote(months, range, today)`: the note under an API average per month: "over 12 months", "over 3 months so far" while `range` includes `today` (pass `todayUTC()`, as the API counts in UTC), "No months yet" for 0 or null. Used by Expenses and Maintenance.
+
 ## MergedSortHeader.tsx
 - `MergedSortHeader({ sort, onSortChange, keys })`: the header of a DataTable column that merges sortable columns: one sort button per merged column ("Rating · Jobs", "Tenant · Unit"), same look and cycle as DataTable's own. Use it as the column `header`, without `sortable`. `MergedSortHeaderProps`.
 
 ## Tests (`npm test`)
+- `averageNote.test.ts`: so far / past / no months yet.
 - `escapeClose.test.ts`: Esc closes the page only with no open layer, no text field focused, no modifier and no key repeat.
 - `rentReminder.test.ts`: the email quotes the overdue amount, leaves it out when unknown, no links without email or phone.
