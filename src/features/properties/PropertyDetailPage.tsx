@@ -1,6 +1,6 @@
 import { useMemo, useState, type ReactNode } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router";
-import { Building2, CalendarDays, Landmark, MapPin, Pencil, Plus, Trash2 } from "lucide-react";
+import { Building2, CalendarDays, Hammer, Landmark, MapPin, Pencil, Plus, Trash2 } from "lucide-react";
 import { Avatar, Button, Caption, H1, Num, Skeleton, Small } from "@/components/atoms";
 import { Card, CardHeader, EmptyState, IconTile, IconTileGrid, InlineError, KebabMenu, SectionCard, Tabs, toast } from "@/components/molecules";
 import { ConfirmDialog } from "@/components/organisms";
@@ -22,6 +22,7 @@ import { activeRentCentsByProperty, buildUnitRows, countUnits, formatAddress, ne
 import { CopyButton } from "@/features/shared/CopyButton";
 import { BackBreadcrumb, Tile } from "@/features/shared/DetailParts";
 import { textLink } from "@/features/shared/linkClass";
+import { NotSet } from "@/features/shared/Missing";
 import { useUnits } from "@/features/units/hooks";
 import { useTabParam } from "@/features/shared/detailNav";
 import type { UnitPageState } from "@/features/units/origin";
@@ -260,7 +261,8 @@ function PropertyDetail({ property }: { property: Property }) {
                 action={<CopyButton text={formatAddress(property)} what="address" />}
               />
               <IconTile icon={<CalendarDays strokeWidth={1.5} />} label="Acquired" value={acquired} />
-              <IconTile icon={<Landmark strokeWidth={1.5} />} label="Value" value={<Num>{formatCurrency(property.propertyValue)}</Num>} note={`Acquired ${acquired}`} />
+              <IconTile icon={<Hammer strokeWidth={1.5} />} label="Year built" value={property.yearBuilt !== null ? String(property.yearBuilt) : <NotSet />} />
+              <IconTile icon={<Landmark strokeWidth={1.5} />} label="Value" value={<Num>{formatCurrency(property.propertyValue)}</Num>} note={`Acquired ${acquired}`} className="sm:col-span-2" />
             </IconTileGrid>
           </SectionCard>
           {property.description && (

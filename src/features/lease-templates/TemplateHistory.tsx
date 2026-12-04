@@ -8,6 +8,7 @@ import { plural } from "@/lib/labels";
 import { openPdfInNewTab } from "@/lib/pdf";
 import { useTemplatePreviewPdf, useTemplateVersion } from "@/features/lease-templates/hooks";
 import { versionAuthor } from "@/features/lease-templates/status";
+import { TemplateBodyView } from "@/features/lease-templates/TemplateBodyView";
 import type { LeaseTemplateDetail, LeaseTemplateVersionSummary } from "@/types/leaseTemplate";
 
 /** The saved text of one version, loaded when shown. */
@@ -15,11 +16,7 @@ function VersionBody({ templateId, version }: { templateId: string; version: num
   const v = useTemplateVersion(templateId, version);
   if (v.isPending) return <Skeleton className="h-32 w-full" />;
   if (v.isError) return <InlineError title={`Couldn't load version ${version}`} description={errorText(v.error)} onRetry={() => void v.refetch()} />;
-  return (
-    <pre className="m-0 max-h-80 overflow-auto whitespace-pre-wrap break-words rounded-control border border-border-subtle bg-surface-2 p-3 font-mono text-small text-text-primary">
-      {v.data.body}
-    </pre>
-  );
+  return <TemplateBodyView body={v.data.body} className="max-h-80 overflow-auto" />;
 }
 
 function VersionRow({ template, v }: { template: LeaseTemplateDetail; v: LeaseTemplateVersionSummary }) {

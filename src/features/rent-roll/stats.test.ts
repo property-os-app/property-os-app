@@ -66,6 +66,7 @@ function makeLease(over: Partial<Lease> = {}): Lease {
     endingSoon: false,
     balance: "0.00",
     oldestUnpaidDueDate: null,
+    warnings: [],
     ...over,
   };
 }

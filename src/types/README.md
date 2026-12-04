@@ -10,7 +10,7 @@ TypeScript types for API responses. Each one is copied from ../property-os-api/d
 
 ## property.ts
 - `PropertyType`: `RESIDENTIAL | COMMERCIAL | MIXED_USE`.
-- `Property`: every Property endpoint (`propertyValue` is a money string like "250000.00", `acquisitionDate` a "YYYY-MM-DD" date, `unitCount`, `managers`, `photoUrl` signed cover photo link or null: use it straight in `<img src>`, it changes hourly, never save it).
+- `Property`: every Property endpoint (`propertyValue` is a money string like "250000.00", `acquisitionDate` a "YYYY-MM-DD" date, `yearBuilt` a whole year or null, `unitCount`, `managers`, `photoUrl` signed cover photo link or null: use it straight in `<img src>`, it changes hourly, never save it).
 - `PropertyManagerRef`: `{ id, name }`, one embedded manager (no email).
 - `PropertyCreateBody`: POST /properties body. `PropertyUpdateBody`: PATCH body (any subset, `description` may be null).
 
@@ -39,9 +39,10 @@ TypeScript types for API responses. Each one is copied from ../property-os-api/d
 ## lease.ts
 - `LeaseStatus`, `SignatureStatus`, `PaymentFrequency`: lease enums.
 - `LeaseTenant`: one tenant on a lease (`isPrimary`; `email` null = none).
-- `Lease`: one row from GET /leases (dates "YYYY-MM-DD", money strings with 2 decimals, `tenants` primary first then by name, `endingSoon`, `balance`, `templateVersionId`, `template`, `isHistorical` true for an old (history-only) lease, `endedOn` the day it actually ended or null, `cancelledOn` set when it was ended before it started, `petDeposit` optional money, `depositStatus` HELD / PARTIALLY_RETURNED / RETURNED / KEPT or null).
+- `Lease`: one row from GET /leases (dates "YYYY-MM-DD", money strings with 2 decimals, `tenants` primary first then by name, `endingSoon`, `balance`, `templateVersionId`, `template`, `isHistorical` true for an old (history-only) lease, `endedOn` the day it actually ended or null, `cancelledOn` set when it was ended before it started, `petDeposit` optional money, `depositStatus` HELD / PARTIALLY_RETURNED / RETURNED / KEPT or null, `additionalTerms` Markdown or null, only in the detail and write responses (undefined on list rows), `warnings` always, `[]` when none).
+- `LeaseWarning`: `{ code, message }`, a non-blocking warning (today TOTAL_DEPOSIT_EXCEEDS_RENT).
 - `LeaseTemplateRef`: the lease's embedded template `{ id, name, version, archived }`; `version` is the pinned one.
-- `LeaseCreateBody`: POST /leases body (only `unitId` required; `status` DRAFT or ACTIVE). `LeaseUpdateBody`: PATCH body (never `status`; dates, rent, deposit, rentDueDay, notes, primaryTenantId, templateId may be null; `endedOn` only on a closed lease). Both take `templateId`. `LeaseEndBody`: `{ status?: ENDED | TERMINATED, endedOn?, voidChargesAfterEnd?, deposit? }`; `LeaseEnded`: its answer (the lease plus `voidedCharges` and `depositSettlement` when asked). Create, PATCH and history bodies take `petDeposit` (PATCH: null clears it).
+- `LeaseCreateBody`: POST /leases body (only `unitId` required; `status` DRAFT or ACTIVE). `LeaseUpdateBody`: PATCH body (never `status`; dates, rent, deposit, rentDueDay, notes, primaryTenantId, templateId may be null; `endedOn` only on a closed lease). Both take `templateId`. `LeaseEndBody`: `{ status?: ENDED | TERMINATED, endedOn?, voidChargesAfterEnd?, deposit? }`; `LeaseEnded`: its answer (the lease plus `voidedCharges` and `depositSettlement` when asked). Create, PATCH and history bodies take `petDeposit` (PATCH: null clears it). Create and PATCH take `additionalTerms` (PATCH: null clears it).
 - `LeaseHistoryBody`: POST /leases/history `data` (unit, start, end, at least one tenant and exactly one primary; `newTenants` are `NewLeaseTenant`s). `OldLeaseCreated`: its answer (the lease plus `document` or null).
 
 ## deposit.ts
@@ -54,7 +55,7 @@ TypeScript types for API responses. Each one is copied from ../property-os-api/d
 - `LeaseTemplateListItem`: one row of GET /lease-templates (`defaultTermMonths`, `isDefault`, `archivedAt`, `currentVersion`, `leaseCount`).
 - `LeaseTemplateDetail`: GET /lease-templates/:id and every template write (adds `currentVersionId`, `body` in Markdown, `versions` newest first).
 - `LeaseTemplateVersionSummary`: one history entry (`version`, `createdAt`, `createdBy`, `leaseCount`). `LeaseTemplateVersion`: one version with its `body`.
-- `MergeField`: one GET /lease-templates/merge-fields item (`key`, `group`, `label`, `sample`).
+- `MergeField`: one GET /lease-templates/merge-fields item (`key`, `group`, `label`, `kind`, `block`, `sample`). `MergeFieldKind`: `text` (inside a sentence) | `block` (lease.additionalTerms) | `pageBreak`; block and pageBreak go on their own line.
 - `LeaseTemplateCreateBody`: POST body. `LeaseTemplateUpdateBody`: PATCH body (details only; `description`, `defaultTermMonths` may be null).
 
 ## billing.ts

@@ -18,6 +18,7 @@ import type { FieldName } from "@/features/leases/form";
 import { useActivateAction, useLease, type ActivateError } from "@/features/leases/hooks";
 import { leaseDepositTotal } from "@/features/deposits/endPreview";
 import { LeaseAlert } from "@/features/leases/LeaseAlert";
+import { LeaseWarnings } from "@/features/leases/LeaseWarnings";
 import { LeaseDeleteDialog } from "@/features/leases/LeaseDeleteDialog";
 import { endActionLabel, leaseEndDate } from "@/features/leases/leaseEnd";
 import { LeaseEndModal } from "@/features/leases/LeaseEndModal";
@@ -471,6 +472,7 @@ function LeaseDetail({ lease }: { lease: Lease }) {
       ) : (
         <LeaseAlert lease={lease} split={split} />
       )}
+      <LeaseWarnings warnings={lease.warnings} />
 
       {tab === "ledger" ? (
         isDraft ? (

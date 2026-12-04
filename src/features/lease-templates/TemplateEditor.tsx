@@ -23,6 +23,7 @@ import {
 import { useCreateTemplate, useCreateTemplateVersion, useLeaseTemplate, useMergeFields, useUpdateTemplate } from "@/features/lease-templates/hooks";
 import { mergeToken, unknownMergeKeys } from "@/features/lease-templates/markdown";
 import { templateStatus, termText } from "@/features/lease-templates/status";
+import { TemplateBodyView } from "@/features/lease-templates/TemplateBodyView";
 import { TemplateHistory } from "@/features/lease-templates/TemplateHistory";
 import { TemplatePreview } from "@/features/lease-templates/TemplatePreview";
 import { usePdfPreview, type PreviewSource } from "@/features/lease-templates/usePdfPreview";
@@ -238,9 +239,7 @@ function EditorForm({ template, readOnly, onSaved, onClose }: { template?: Lease
             { label: "Used by", value: saved.leaseCount === 0 ? "No leases" : plural(saved.leaseCount, "lease") },
           ]}
         />
-        <pre className="m-0 whitespace-pre-wrap break-words rounded-control border border-border-subtle bg-surface-2 p-3 font-mono text-small text-text-primary">
-          {saved.body}
-        </pre>
+        <TemplateBodyView body={saved.body} />
       </>
     );
   } else {
@@ -278,7 +277,13 @@ function EditorForm({ template, readOnly, onSaved, onClose }: { template?: Lease
           htmlFor="te-body"
           required
           error={errors.body?.message}
-          help="Markdown: # headings, **bold**, *italic*, - lists, > quotes, --- dividers and | tables |. No HTML."
+          help={
+            <>
+              Markdown: # headings, **bold**, *italic*, - lists, &gt; quotes, --- dividers and | tables |. No HTML.
+              <br />
+              Additional terms and page breaks go on their own line.
+            </>
+          }
         >
           <BodyEditor
             id="te-body"

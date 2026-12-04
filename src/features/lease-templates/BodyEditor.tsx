@@ -3,7 +3,17 @@ import type { UseFormRegisterReturn } from "react-hook-form";
 import { Bold, Braces, Heading2, Italic, List, ListOrdered, Minus, Quote } from "lucide-react";
 import { Button, Textarea } from "@/components/atoms";
 import { cn } from "@/lib/cn";
-import { insertAtCursor, insertBlock, mergeToken, prefixLines, wrapSelection, type TextEdit } from "@/features/lease-templates/markdown";
+import {
+  blockToken,
+  insertAtCursor,
+  insertBlock,
+  insertBlockField,
+  isBlockField,
+  mergeToken,
+  prefixLines,
+  wrapSelection,
+  type TextEdit,
+} from "@/features/lease-templates/markdown";
 import { InsertFieldModal } from "@/features/lease-templates/InsertFieldModal";
 
 interface Props {
@@ -35,7 +45,8 @@ const TOOLS: Tool[] = [
 
 /**
  * The template body: a Markdown textarea with a toolbar (heading, bold, italic, lists, divider, quote) that edits at the
- * cursor, plus "Insert field" (InsertFieldModal) that puts {{key}} where the cursor was. Ctrl/⌘+B and +I work in the textarea.
+ * cursor, plus "Insert field" (InsertFieldModal) that puts {{key}} where the cursor was; a block field or page break goes on its
+ * own line after the paragraph the cursor was in, with blank lines around it (insertBlockField). Ctrl/⌘+B and +I work in the textarea.
  * Toolbar edits replace the text through the form, so the browser's own undo doesn't cover them.
  */
 export function BodyEditor({ id, field, onEdit, invalid, locked, "aria-describedby": describedBy }: Props) {
@@ -125,7 +136,15 @@ export function BodyEditor({ id, field, onEdit, invalid, locked, "aria-described
         className="min-h-80 rounded-none border-0 bg-transparent font-mono focus:ring-0 md:min-h-96"
       />
       {inserting && (
-        <InsertFieldModal onPick={(f) => apply((t, s, e) => insertAtCursor(t, s, e, mergeToken(f.key)), savedSel.current)} onClose={() => setInserting(false)} />
+        <InsertFieldModal
+          onPick={(f) =>
+            apply(
+              (t, s, e) => (isBlockField(f) ? insertBlockField(t, s, e, blockToken(f.key)) : insertAtCursor(t, s, e, mergeToken(f.key))),
+              savedSel.current,
+            )
+          }
+          onClose={() => setInserting(false)}
+        />
       )}
     </div>
   );

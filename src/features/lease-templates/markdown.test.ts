@@ -1,11 +1,15 @@
 import { describe, expect, it } from "vitest";
 import {
+  blockToken,
   groupMergeFields,
   insertAtCursor,
   insertBlock,
+  insertBlockField,
+  isBlockField,
   mergeKeysIn,
   mergeToken,
   prefixLines,
+  splitPageBreaks,
   unknownMergeKeys,
   wrapSelection,
   type TextEdit,
@@ -127,12 +131,79 @@ describe("insertBlock", () => {
   });
 });
 
+const text = { kind: "text", block: false } as const;
 const fields: MergeField[] = [
-  { key: "lease.rent", group: "Lease", label: "Rent", sample: "$1,200.00" },
-  { key: "lease.startDate", group: "Lease", label: "Start date", sample: "November 1, 2026" },
-  { key: "tenant.fullName", group: "Primary tenant", label: "Full name", sample: "Jordan Lee" },
-  { key: "today", group: "Document", label: "Today", sample: "October 24, 2026" },
+  { key: "lease.rent", group: "Lease", label: "Rent", sample: "$1,200.00", ...text },
+  { key: "lease.startDate", group: "Lease", label: "Start date", sample: "November 1, 2026", ...text },
+  { key: "tenant.fullName", group: "Primary tenant", label: "Full name", sample: "Jordan Lee", ...text },
+  { key: "today", group: "Document", label: "Today", sample: "October 24, 2026", ...text },
+  { key: "pageBreak", group: "Layout", label: "Page break", sample: "", kind: "pageBreak", block: true },
 ];
+
+describe("isBlockField / blockToken", () => {
+  it("block and pageBreak kinds, or block: true from an older catalog", () => {
+    expect(isBlockField({ kind: "block", block: true })).toBe(true);
+    expect(isBlockField({ kind: "pageBreak", block: true })).toBe(true);
+    expect(isBlockField({ kind: "text", block: false })).toBe(false);
+    expect(isBlockField({ kind: undefined as never, block: true })).toBe(true);
+  });
+
+  it("writes the tag with spaces", () => {
+    expect(blockToken("pageBreak")).toBe("{{ pageBreak }}");
+  });
+});
+
+describe("insertBlockField", () => {
+  const tok = "{{ pageBreak }}";
+  const at = (s: string) => {
+    const i = s.indexOf("|");
+    return insertBlockField(s.replace("|", ""), i, i, tok);
+  };
+
+  it("mid-sentence: after the paragraph, with blank lines around", () => {
+    expect(show(at("Rent is | due.\nSecond line.\n\nNext para"))).toBe(`Rent is  due.\nSecond line.\n\n${tok}\n\n|Next para`);
+  });
+
+  it("at the end of the last paragraph", () => {
+    expect(show(at("Para one|"))).toBe(`Para one\n\n${tok}\n\n|`);
+  });
+
+  it("on a blank line between paragraphs, without doubling blank lines", () => {
+    expect(show(at("a\n\n|\n\nb"))).toBe(`a\n\n${tok}\n\n|b`);
+    expect(show(at("a\n|\nb"))).toBe(`a\n\n${tok}\n\n|b`);
+  });
+
+  it("on a spaces-only line: replaces the spaces", () => {
+    expect(show(at("a\n\n  |  \n\nb"))).toBe(`a\n\n${tok}\n\n|b`);
+  });
+
+  it("in an empty body and at the very start", () => {
+    expect(show(at("|"))).toBe(`${tok}\n\n|`);
+    expect(show(at("|# Lease\n\nText"))).toBe(`# Lease\n\n${tok}\n\n|Text`);
+  });
+
+  it("inside a list, quote or table: after the whole block", () => {
+    expect(show(at("- one|\n- two\n\nEnd"))).toBe(`- one\n- two\n\n${tok}\n\n|End`);
+    expect(show(at("> quo|te\n> more"))).toBe(`> quote\n> more\n\n${tok}\n\n|`);
+    const table = "| a | b |\n|---|---|\n| 1 | 2 |";
+    expect(insertBlockField(table, 3, 3, tok).text).toBe(`${table}\n\n${tok}\n\n`);
+  });
+
+  it("never replaces a selection: goes after the block the selection ends in", () => {
+    const r = insertBlockField("Keep this text.\n\nMore", 0, 4, tok);
+    expect(r.text).toBe(`Keep this text.\n\n${tok}\n\nMore`);
+  });
+});
+
+describe("splitPageBreaks", () => {
+  it("cuts at {{ pageBreak }} lines (spaces optional) and trims the blank lines around", () => {
+    expect(splitPageBreaks("# One\n\nText\n\n{{ pageBreak }}\n\n# Two\n\n{{pageBreak}}\n\nThree")).toEqual(["# One\n\nText", "# Two", "Three"]);
+  });
+
+  it("no breaks: one part; a tag inside a sentence is not a break", () => {
+    expect(splitPageBreaks("Text {{ pageBreak }} here")).toEqual(["Text {{ pageBreak }} here"]);
+  });
+});
 
 describe("mergeKeysIn / unknownMergeKeys", () => {
   it("finds each key once, in order, with spaces inside allowed", () => {
@@ -155,6 +226,7 @@ describe("groupMergeFields", () => {
       ["Lease", 2],
       ["Primary tenant", 1],
       ["Document", 1],
+      ["Layout", 1],
     ]);
   });
 

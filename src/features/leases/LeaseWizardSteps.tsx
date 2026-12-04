@@ -1,11 +1,13 @@
 import { Controller, type UseFormReturn } from "react-hook-form";
 import { FilePlus2, Plus } from "lucide-react";
-import { Body, Button, Caption, CurrencyInput, Dash, Input, Num, Select, Textarea, Toggle } from "@/components/atoms";
+import { Body, Button, Caption, CurrencyInput, Dash, Input, Num, Select, Skeleton, Textarea, Toggle } from "@/components/atoms";
 import { Card, FormField, KeyValueList, SegmentedControl } from "@/components/molecules";
 import { centsToAmount, formatCurrency, formatDate, ordinal, parseDateOnly, todayISO, toCents } from "@/lib/format";
 import { paymentFrequencyLabels, plural, signatureStatusLabels, labelOptions, unitStatusLabels, unitLabel } from "@/lib/labels";
 import { compareNatural } from "@/lib/sort";
-import { formMissing, type FormInput, type FormOutput } from "@/features/leases/form";
+import { depositCapWarning } from "@/features/leases/depositCap";
+import { MAX_ADDITIONAL_TERMS, formMissing, type FormInput, type FormOutput } from "@/features/leases/form";
+import { WarningNote } from "@/features/leases/LeaseWarnings";
 import { firstRentDate, termEndDate, termMonthsOf } from "@/features/leases/stats";
 import { TagEditor } from "@/features/leases/TagEditor";
 import type { TemplateOption } from "@/features/leases/templateOptions";
@@ -49,6 +51,10 @@ export interface StepContext {
   onTemplateChange: (templateId: string) => void;
   /** After the start date changed (end-date prefill). */
   onStartChange: (start: string) => void;
+  /** The lease's additional terms are still loading (editing from the leases list). */
+  termsLoading: boolean;
+  /** Why the additional terms can't change (signed, closed, couldn't load), or null. */
+  termsLock: string | null;
 }
 
 /** The due day as a number, or null when the field isn't a whole number from 1 to 31. */
@@ -66,6 +72,39 @@ function ReadOnly({ id, value }: { id: string; value: string }) {
 }
 
 const moneyText = (v: number | "") => (v === "" ? "" : formatCurrency(v));
+
+/** Show the character count once the text is this long. */
+const COUNT_FROM = 18_000;
+
+/**
+ * "Additional terms": the lease's own clauses, printed where the template has {{ lease.additionalTerms }}. Read-only with the
+ * reason while locked (signed, closed); a skeleton while the lease's detail loads.
+ */
+function AdditionalTermsField({ form, termsLoading, termsLock }: StepContext) {
+  const { register, watch, formState: { errors } } = form;
+  const length = watch("additionalTerms").trim().length;
+  const help = termsLock ?? (
+    <>
+      Printed where the template has {"{{ lease.additionalTerms }}"}; single line breaks are kept. Markdown works; no {"{{ }}"} fields or HTML.
+      {length >= COUNT_FROM && ` ${length.toLocaleString("en-US")} / ${MAX_ADDITIONAL_TERMS.toLocaleString("en-US")} characters.`}
+    </>
+  );
+  return (
+    <FormField label="Additional terms" htmlFor="lw-terms" error={errors.additionalTerms?.message} help={help} className="md:col-span-2">
+      {termsLoading ? (
+        <Skeleton className="h-24 w-full" aria-label="Loading additional terms" />
+      ) : (
+        <Textarea
+          id="lw-terms"
+          rows={4}
+          readOnly={termsLock !== null}
+          placeholder={termsLock ? undefined : "e.g. The tenant takes care of the lawn. No smoking inside."}
+          {...register("additionalTerms")}
+        />
+      )}
+    </FormField>
+  );
+}
 
 /* ---------- Step 1: Parties ---------- */
 
@@ -286,6 +325,11 @@ export function TermsStep(ctx: StepContext) {
         <FormField label="Late fee" htmlFor="lw-fee"><ReadOnly id="lw-fee" value={moneyText(v.lateFeeAmount)} /></FormField>
         <FormField label="Grace period (days)" htmlFor="lw-grace"><ReadOnly id="lw-grace" value={v.lateFeeGraceDays} /></FormField>
         <FormField label="Auto-renew" htmlFor="lw-renew"><ReadOnly id="lw-renew" value={v.autoRenew ? "On" : "Off"} /></FormField>
+        {v.additionalTerms.trim() && (
+          <FormField label="Additional terms" htmlFor="lw-terms" className="md:col-span-2">
+            <Textarea id="lw-terms" rows={4} value={v.additionalTerms} readOnly disabled />
+          </FormField>
+        )}
         <Caption className="md:col-span-2">This lease is closed: only tags and notes can change here.</Caption>
       </div>
     );
@@ -294,6 +338,7 @@ export function TermsStep(ctx: StepContext) {
   return (
     <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
       <TemplateField {...ctx} />
+      <AdditionalTermsField {...ctx} />
 
       <FormField label="Start date" htmlFor="lw-start" required error={errors.startDate?.message}>
         <Input
@@ -380,9 +425,12 @@ export function TermsStep(ctx: StepContext) {
 
 /* ---------- Step 3: Deposit ---------- */
 
-export function DepositStep({ form, closed }: StepContext) {
-  const { register, control, getValues, setValue, formState: { errors } } = form;
+export function DepositStep({ form, closed, properties }: StepContext) {
+  const { register, control, getValues, setValue, watch, formState: { errors } } = form;
   const v = getValues();
+  // Warn early about the New York deposit cap; the server's warnings after saving are the source of truth.
+  const [propertyId, rent, frequency, deposit, petDeposit] = watch(["propertyId", "rent", "paymentFrequency", "deposit", "petDeposit"]);
+  const capWarning = closed ? null : depositCapWarning({ state: properties?.find((p) => p.id === propertyId)?.state, rent, frequency, deposit, petDeposit });
 
   return (
     <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
@@ -433,6 +481,8 @@ export function DepositStep({ form, closed }: StepContext) {
           </Select>
         </FormField>
       )}
+
+      {capWarning && <WarningNote title="Deposits above the New York cap" text={`${capWarning} You can still save.`} className="md:col-span-2" />}
 
       <FormField label="Tags" htmlFor="lw-tags-tag-input" error={errors.tags?.message} className="md:col-span-2">
         <Controller
@@ -522,6 +572,7 @@ export function ReviewStep({ form, closed, units, unitLine, lookupTenant, templa
           { label: "Tags", value: v.tags.length > 0 ? v.tags.join(", ") : <Dash /> },
           { label: "E-signature", value: signatureStatusLabels[v.signatureStatus] },
           { label: "Template", value: v.templateId ? (templates.find((o) => o.value === v.templateId)?.label ?? <Dash />) : "No template" },
+          { label: "Additional terms", value: v.additionalTerms.trim() ? <Body as="span" className="line-clamp-4 whitespace-pre-line">{v.additionalTerms.trim()}</Body> : "None" },
           { label: "Notes", value: v.notes.trim() ? <Body as="span" className="whitespace-pre-line">{v.notes.trim()}</Body> : <Dash /> },
         ]}
       />

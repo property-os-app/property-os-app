@@ -25,6 +25,7 @@ const property = (id: string, name: string, managerIds: string[]): Property => (
   propertyValue: "250000.00",
   acquisitionDate: "2020-01-01",
   description: null,
+  yearBuilt: null,
   createdAt: "2026-01-01T00:00:00.000Z",
   updatedAt: "2026-01-01T00:00:00.000Z",
   unitCount: 4,

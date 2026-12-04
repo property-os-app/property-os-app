@@ -18,6 +18,7 @@ import {
   STEPS,
   STEP_FIELDS,
   SERVER_FIELDS,
+  additionalTermsLock,
   createBody,
   defaults,
   firstErrorStep,
@@ -30,7 +31,8 @@ import {
   type FormInput,
   type FormOutput,
 } from "@/features/leases/form";
-import { useCreateLease, useUpdateLease } from "@/features/leases/hooks";
+import { useCreateLease, useLease, useUpdateLease } from "@/features/leases/hooks";
+import { LeaseWarnings } from "@/features/leases/LeaseWarnings";
 import { friendlyLeaseMessage, isClosed, leaseUnitLine } from "@/features/leases/stats";
 import { DepositStep, PartiesStep, ReviewStep, TermsStep, type StepContext } from "@/features/leases/LeaseWizardSteps";
 import type { PickedTenant } from "@/features/leases/TenantPicker";
@@ -63,6 +65,8 @@ export interface LeaseWizardProps {
  * Edit: PATCH with only the changed fields; a DRAFT stays a DRAFT. Mount it only while open.
  * Template: a new lease preselects the default template (once the list loads); an existing lease keeps its template unless
  * the user changes it. A template's default term fills the end date (templateEndDate) until the user sets it by hand.
+ * Additional terms: a GET /leases row has none, so the wizard loads the lease's detail for them (the field waits for it).
+ * A save that returns `warnings` keeps the wizard open on a short "Saved" view with the amber notes and Done.
  */
 export function LeaseWizard({ lease, presetUnit, presetTenantId, startAt, onSaved, onClose }: LeaseWizardProps) {
   const { propertyId: scope } = useScope();
@@ -76,6 +80,14 @@ export function LeaseWizard({ lease, presetUnit, presetTenantId, startAt, onSave
   const properties = useProperties();
   const tenants = useTenants();
   const templates = useLeaseTemplates({ enabled: !closed });
+  // A list row has no additionalTerms: load the detail (the lease page passes the detail, which has them).
+  const needsDetail = !!lease && lease.additionalTerms === undefined;
+  const detail = useLease(lease?.id ?? "", undefined, needsDetail);
+  const termsKnown = !lease || !needsDetail || detail.data !== undefined;
+  /** The lease updateBody compares with: the detail's additionalTerms once loaded (unknown = never sent). */
+  const base: Lease | undefined = lease && needsDetail && detail.data ? { ...lease, additionalTerms: detail.data.additionalTerms ?? null } : lease;
+  // A save that came back with warnings: the "Saved" view.
+  const [savedWithWarnings, setSavedWithWarnings] = useState<Lease | null>(null);
 
   const [step, setStep] = useState(() => (startAt ? stepOf(startAt) : 0));
   const [formErrors, setFormErrors] = useState<string[]>([]);
@@ -123,6 +135,14 @@ export function LeaseWizard({ lease, presetUnit, presetTenantId, startAt, onSave
     resetField("templateId", { defaultValue: preset.id });
   }, [isCreate, templates.data, getValues, register, resetField]);
 
+  // The detail arrived: its additional terms become the field's starting value (unless the user already typed).
+  const detailTerms = needsDetail ? detail.data?.additionalTerms : undefined;
+  useEffect(() => {
+    if (detailTerms === undefined || form.getFieldState("additionalTerms").isDirty) return;
+    register("additionalTerms");
+    resetField("additionalTerms", { defaultValue: detailTerms ?? "" });
+  }, [detailTerms, form, register, resetField]);
+
   /** Writes start + the template's term − 1 day into an empty or still-prefilled end date. */
   const fillEnd = (start: string, months: number | null | undefined) => {
     const end = templateEndDate({ start, end: getValues("endDate"), autoEnd, months });
@@ -142,7 +162,7 @@ export function LeaseWizard({ lease, presetUnit, presetTenantId, startAt, onSave
   const busy = isSubmitting;
   const isLast = step === STEPS.length - 1;
 
-  const confirmClose = () => !isDirty || window.confirm("Discard changes?");
+  const confirmClose = () => savedWithWarnings !== null || !isDirty || window.confirm("Discard changes?");
   const requestClose = () => {
     if (!busy && confirmClose()) onClose();
   };
@@ -167,12 +187,14 @@ export function LeaseWizard({ lease, presetUnit, presetTenantId, startAt, onSave
             : `Draft lease ${saved.leaseNumber} created for ${unitLabel(saved.unit.unitNumber)}`,
         );
         onSaved?.(saved);
+        if (saved.warnings?.length) return setSavedWithWarnings(saved);
       } else {
-        const body = updateBody(v, lease);
+        const body = updateBody(v, base ?? lease);
         if (Object.keys(body).length > 0) {
           const saved = await update.mutateAsync({ id: lease.id, body });
           toast.success(`Lease ${saved.leaseNumber} updated`);
           onSaved?.(saved);
+          if (saved.warnings?.length) return setSavedWithWarnings(saved);
         }
       }
       onClose();
@@ -225,6 +247,8 @@ export function LeaseWizard({ lease, presetUnit, presetTenantId, startAt, onSave
     onNewTemplate: () => setCreatingTemplate(true),
     onTemplateChange: (id) => fillEnd(getValues("startDate"), monthsOf(id)),
     onStartChange: (start) => fillEnd(start, monthsOf(getValues("templateId"))),
+    termsLoading: !termsKnown && !detail.isError,
+    termsLock: detail.isError && !termsKnown ? "Couldn't load the additional terms. Change them from the lease page." : additionalTermsLock(lease),
   };
 
   const blockedBySave = !isCreate && lease?.status === "ACTIVE" && missing.length > 0;
@@ -242,6 +266,26 @@ export function LeaseWizard({ lease, presetUnit, presetTenantId, startAt, onSave
       {busy ? "Saving..." : "Save changes"}
     </Button>
   );
+
+  if (savedWithWarnings) {
+    return (
+      <Modal
+        open
+        onOpenChange={(open) => !open && onClose()}
+        size="lg"
+        title={`Lease ${savedWithWarnings.leaseNumber} saved`}
+        description="Saved. Check this before you send the lease."
+        footer={
+          <Button variant="primary" onClick={onClose}>
+            Done
+          </Button>
+        }
+      >
+        <LeaseWarnings warnings={savedWithWarnings.warnings} />
+        <Caption>This doesn't stop the lease from being saved or used. Edit the deposits to clear it.</Caption>
+      </Modal>
+    );
+  }
 
   return (
     <>

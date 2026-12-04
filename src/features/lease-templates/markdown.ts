@@ -118,6 +118,58 @@ export function mergeToken(key: string): string {
   return `{{${key}}}`;
 }
 
+/** The text that inserts a block field or page break: "{{ key }}", as the backend's messages write it. */
+export function blockToken(key: string): string {
+  return `{{ ${key} }}`;
+}
+
+/** A field that must sit on its own line with blank lines around it (kind block or pageBreak; `block` for older catalogs). */
+export function isBlockField(field: Pick<MergeField, "kind" | "block">): boolean {
+  return field.kind === "block" || field.kind === "pageBreak" || field.block === true;
+}
+
+/**
+ * Inserts a block field ({{ lease.additionalTerms }}, {{ pageBreak }}) on its own line with a blank line before and after
+ * (the backend refuses it anywhere else). Never inside a sentence, list, table, quote or heading: on a blank line it goes
+ * right there; otherwise after the paragraph or block the cursor is in (at the next blank line, or the end of the text).
+ * A selection is never replaced (its end counts). Missing blank lines are added, existing ones kept.
+ */
+export function insertBlockField(text: string, start: number, end: number, token: string): TextEdit {
+  const pos = Math.max(start, end);
+  const lineStart = text.lastIndexOf("\n", pos - 1) + 1;
+  const nl = text.indexOf("\n", pos);
+  const lineEnd = nl === -1 ? text.length : nl;
+  // A blank (or spaces-only) line: the token takes its place.
+  if (text.slice(lineStart, lineEnd).trim() === "") return insertBlock(text, lineStart, lineEnd, token);
+  // Walk to the end of the block's last line: the line before the next blank line, or the last line.
+  let at = lineEnd;
+  while (at < text.length) {
+    const next = text.indexOf("\n", at + 1);
+    const nextEnd = next === -1 ? text.length : next;
+    if (text.slice(at + 1, nextEnd).trim() === "") break;
+    at = nextEnd;
+  }
+  return insertBlock(text, at, at, token);
+}
+
+/** A page break line: "{{ pageBreak }}" (spaces inside optional) alone on its line. */
+const PAGE_BREAK_LINE = /^[ \t]*\{\{\s*pageBreak\s*\}\}[ \t]*$/;
+
+/** The body cut at each {{ pageBreak }} line (blank lines at the cut trimmed), for a read-only view that draws the breaks. One part = no breaks. */
+export function splitPageBreaks(body: string): string[] {
+  const parts: string[] = [];
+  let current: string[] = [];
+  const flush = () => parts.push(current.join("\n").replace(/^\s*\n|\n\s*$/g, ""));
+  for (const line of body.split("\n")) {
+    if (PAGE_BREAK_LINE.test(line)) {
+      flush();
+      current = [];
+    } else current.push(line);
+  }
+  flush();
+  return parts;
+}
+
 /** Every merge key used in the body, each once, in order of first use. "{{ key }}" counts as "key"; "{{}}" and "{{ }}" are plain text. */
 export function mergeKeysIn(body: string): string[] {
   const keys: string[] = [];
