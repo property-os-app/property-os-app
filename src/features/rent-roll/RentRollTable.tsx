@@ -10,7 +10,7 @@ import { useIsMobile } from "@/lib/useIsMobile";
 import { balanceToneClass } from "@/features/leases/stats";
 import { BalanceText } from "@/features/ledger/LedgerParts";
 import { balanceText } from "@/features/ledger/balance";
-import { cardMoneyNote, paidCaption, rowBalanceTone, rowTotals, statusDate, type UpcomingRow } from "@/features/rent-roll/stats";
+import { cardMoneyNote, paidCaption, refundedText, rowBalanceTone, rowTotals, statusDate, type UpcomingRow } from "@/features/rent-roll/stats";
 import { chargedLine } from "@/features/rent-roll/yearStats";
 import { MergedSortHeader } from "@/features/shared/MergedSortHeader";
 import type { RentRollRow } from "@/types/rentRoll";
@@ -162,7 +162,7 @@ export function RentRollTable({ cards, totalRows, showProperty, pastMonth, billi
         align: "right",
         sortable: true,
         cell: (r) => (
-          <WithCaption caption={paidCaption(r)} wrap>
+          <WithCaption caption={[paidCaption(r), refundedText(r.refunded)].filter(Boolean).join(" · ") || null} wrap>
             <Num title={chargedLine(r)}>{formatCurrency(r.paid)}</Num>
           </WithCaption>
         ),
@@ -247,7 +247,7 @@ export function RentRollTable({ cards, totalRows, showProperty, pastMonth, billi
                 { label: "Rent due", value: <Num>{formatCurrency(r.charged)}</Num> },
                 { label: "Paid this month", value: <Num title={chargedLine(r)}>{formatCurrency(r.paid)}</Num> },
               ]}
-              note={cardMoneyNote(r) ?? undefined}
+              note={[cardMoneyNote(r), refundedText(r.refunded)].filter(Boolean).join(" · ") || undefined}
               actions={menu(r)}
             />
           );

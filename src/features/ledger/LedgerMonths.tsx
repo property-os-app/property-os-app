@@ -23,7 +23,16 @@ export interface LedgerMonthsProps {
   focusCard: string | null;
   /** "From deposit settlement" next to a DEPOSIT payment: opens the Deposit card. */
   onOpenDeposit?: () => void;
+  /** A payment's ⋮ (Edit, Refund, Void, Delete: the same as in All entries), or null. */
+  paymentMenu?: (paymentId: string) => ReactNode;
+  /** The muted line under a payment ("Refunded $X", or why a DEPOSIT payment has no actions), or null. */
+  paymentNote?: (paymentId: string) => string | null;
+  /** A refund's ⋮ (Edit, Delete), or null. */
+  refundMenu?: (refundId: string) => ReactNode;
 }
+
+/** Row extras for payments and refunds, handed down to each charge row. */
+type PaymentExtras = Pick<LedgerMonthsProps, "paymentMenu" | "paymentNote" | "refundMenu">;
 
 /**
  * The charge row's grid. Narrow groups (phones, under 48rem): stacked areas, "number and badges / description / Amount Paid
@@ -43,9 +52,11 @@ const UNDER_ROW = "@3xl:pl-[calc(9.5rem+0.75rem)]";
  * (voided charges don't count) in its header, then one full-width row per charge in the API order (rent, late fee, other
  * charges of that month): invoice number and type, description and due date, Amount, Paid, Remaining (red when overdue),
  * status and the kebab, with the payments applied in a line under it. VOID rows are muted and struck through with their
- * reason. A credit (`summary.credit`) shows on top.
+ * reason. A credit (`summary.credit`) shows on top. Each "Paid by" line has its payment's ⋮ and note, and its refunds nested
+ * under it, each with its own ⋮. A fully refunded payment pays nothing, so it (and its refunds) shows only in All entries.
  */
-export function LedgerMonths({ ledger, state, empty, error, actionsFor, onShowPayment, focusCard, onOpenDeposit }: LedgerMonthsProps) {
+export function LedgerMonths({ ledger, state, empty, error, actionsFor, onShowPayment, focusCard, onOpenDeposit, paymentMenu, paymentNote, refundMenu }: LedgerMonthsProps) {
+  const extras: PaymentExtras = { paymentMenu, paymentNote, refundMenu };
   const months = useMemo(() => groupCardsByMonth(ledger?.cards ?? []), [ledger]);
   const credit = creditAmount(ledger?.summary);
 
@@ -84,7 +95,7 @@ export function LedgerMonths({ ledger, state, empty, error, actionsFor, onShowPa
         </div>
       )}
       {months.map((m) => (
-        <MonthGroup key={m.month} month={m} actionsFor={actionsFor} onShowPayment={onShowPayment} focusCard={focusCard} onOpenDeposit={onOpenDeposit} />
+        <MonthGroup key={m.month} month={m} actionsFor={actionsFor} onShowPayment={onShowPayment} focusCard={focusCard} onOpenDeposit={onOpenDeposit} extras={extras} />
       ))}
     </div>
   );
@@ -97,12 +108,14 @@ function MonthGroup({
   onShowPayment,
   focusCard,
   onOpenDeposit,
+  extras,
 }: {
   month: CardMonth;
   actionsFor: (chargeId: string) => ReactNode;
   onShowPayment: (id: string) => void;
   focusCard: string | null;
   onOpenDeposit?: () => void;
+  extras: PaymentExtras;
 }) {
   const titleId = useId();
   return (
@@ -126,7 +139,7 @@ function MonthGroup({
       </div>
       <ul className="m-0 list-none divide-y divide-border-subtle border-t border-border-subtle p-0">
         {month.cards.map((c) => (
-          <ChargeRow key={c.chargeId} card={c} actions={actionsFor(c.chargeId)} onShowPayment={onShowPayment} focused={c.chargeId === focusCard} onOpenDeposit={onOpenDeposit} />
+          <ChargeRow key={c.chargeId} card={c} actions={actionsFor(c.chargeId)} onShowPayment={onShowPayment} focused={c.chargeId === focusCard} onOpenDeposit={onOpenDeposit} extras={extras} />
         ))}
       </ul>
     </section>
@@ -140,12 +153,14 @@ function ChargeRow({
   onShowPayment,
   focused,
   onOpenDeposit,
+  extras,
 }: {
   card: LedgerCard;
   actions: ReactNode;
   onShowPayment: (id: string) => void;
   focused: boolean;
   onOpenDeposit?: () => void;
+  extras: PaymentExtras;
 }) {
   const voided = card.status === "VOID";
   const strike = voided ? "text-text-muted line-through" : undefined;
@@ -188,24 +203,52 @@ function ChargeRow({
           <Caption className="break-words">Void{card.voidReason ? `: ${card.voidReason}` : ""}</Caption>
         ) : card.payments.length > 0 ? (
           <ul className="m-0 flex list-none flex-col gap-0.5 p-0">
-            {card.payments.map((p) => (
-              <li key={p.paymentId} className="text-text-secondary">
-                <span className="text-caption">Paid by </span>
-                <button type="button" onClick={() => onShowPayment(p.paymentId)} className={cn(textLink, "font-mono")} aria-label={`Show payment ${p.paymentNumber} in All entries`}>
-                  {p.paymentNumber}
-                </button>
-                {` · ${formatDate(p.date)} · ${paymentMethodLabel(p.method)} · `}
-                <Num className="text-text-primary">{formatCurrency(p.appliedAmount)}</Num>
-                {p.method === "DEPOSIT" && onOpenDeposit && (
-                  <>
-                    {" · "}
-                    <button type="button" onClick={onOpenDeposit} className={cn(textLink, "text-caption")}>
-                      From deposit settlement
-                    </button>
-                  </>
-                )}
-              </li>
-            ))}
+            {card.payments.map((p) => {
+              const note = extras.paymentNote?.(p.paymentId);
+              const menu = extras.paymentMenu?.(p.paymentId);
+              return (
+                <li key={p.paymentId} className="flex flex-col text-text-secondary">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="min-w-0">
+                      <span className="text-caption">Paid by </span>
+                      <button type="button" onClick={() => onShowPayment(p.paymentId)} className={cn(textLink, "font-mono")} aria-label={`Show payment ${p.paymentNumber} in All entries`}>
+                        {p.paymentNumber}
+                      </button>
+                      {` · ${formatDate(p.date)} · ${paymentMethodLabel(p.method)} · `}
+                      <Num className="text-text-primary">{formatCurrency(p.appliedAmount)}</Num>
+                      {p.method === "DEPOSIT" && onOpenDeposit && (
+                        <>
+                          {" · "}
+                          <button type="button" onClick={onOpenDeposit} className={cn(textLink, "text-caption")}>
+                            From deposit settlement
+                          </button>
+                        </>
+                      )}
+                    </span>
+                    {menu && <div className="shrink-0">{menu}</div>}
+                  </div>
+                  {note && <Caption className="text-text-muted">{note}</Caption>}
+                  {p.refunds.length > 0 && (
+                    <ul className="m-0 mt-0.5 flex list-none flex-col gap-0.5 border-l-2 border-border-subtle p-0 pl-3">
+                      {p.refunds.map((r) => {
+                        const refundMenu = extras.refundMenu?.(r.refundId);
+                        return (
+                          <li key={r.refundId} className="flex items-center justify-between gap-2">
+                            <span className="min-w-0">
+                              <span className="text-caption">Refund </span>
+                              <span className="font-mono">{r.refundNumber}</span>
+                              {` · ${formatDate(r.date)} · ${paymentMethodLabel(r.method)} · `}
+                              <Num className="text-text-primary">−{formatCurrency(r.amount)}</Num>
+                            </span>
+                            {refundMenu && <div className="shrink-0">{refundMenu}</div>}
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  )}
+                </li>
+              );
+            })}
           </ul>
         ) : (
           <Caption>No payment applied yet.</Caption>

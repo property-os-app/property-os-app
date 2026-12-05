@@ -88,6 +88,8 @@ function makeRow(over: Partial<RentRollYearUnitRow> = {}): RentRollYearUnitRow {
     months: MONTHS.map((m) => cell(m, "PAID", "2850.00", "2850.00", "0.00", ["l1"])),
     totalCharged: "34200.00",
     totalPaid: "34200.00",
+    totalPaidGross: "34200.00",
+    totalRefunded: "0.00",
     lateFees: "0.00",
     vacantMonths: [],
     daysToLeaseEnd: 42,
@@ -106,6 +108,8 @@ const vacantRow = (over: Partial<RentRollYearUnitRow> = {}) =>
     months: MONTHS.map((m) => cell(m, m <= "2026-11" ? "VACANT" : "FUTURE")),
     totalCharged: "0.00",
     totalPaid: "0.00",
+    totalPaidGross: "0.00",
+    totalRefunded: "0.00",
     vacantMonths: MONTHS.slice(0, 11),
     daysToLeaseEnd: null,
     renewalAlert: null,
@@ -113,7 +117,7 @@ const vacantRow = (over: Partial<RentRollYearUnitRow> = {}) =>
   });
 
 function totals(paid = "0.00"): RentRollYearTotals {
-  return { months: MONTHS.map((m) => ({ month: m, charged: paid, paid })), totalCharged: paid, totalPaid: paid, lateFees: "0.00" };
+  return { months: MONTHS.map((m) => ({ month: m, charged: paid, paid })), totalCharged: paid, totalPaid: paid, totalPaidGross: paid, totalRefunded: "0.00", lateFees: "0.00" };
 }
 
 /* ---------- Year ---------- */

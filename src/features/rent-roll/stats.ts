@@ -267,6 +267,11 @@ export function collectionBreakdown(rows: RentRollRow[]): CollectionBreakdown {
 
 /** "Includes $200.00 toward earlier balances and $50.00 paid in advance" (non-zero parts only); null when both are 0. */
 /** Under "Collected": "incl. $500.00 from deposits" when deposits were applied to balances this month; null otherwise. */
+/** "Refunded $X" under a paid figure when its payments had refunds (paid figures are net of them); null otherwise. */
+export function refundedText(refunded: string | null | undefined): string | null {
+  return toCents(refunded) > 0 ? `Refunded ${formatCurrency(refunded)}` : null;
+}
+
 export function depositAppliedNote(depositApplied: string | undefined): string | null {
   return toCents(depositApplied) > 0 ? `incl. ${formatCurrency(depositApplied)} from deposits` : null;
 }

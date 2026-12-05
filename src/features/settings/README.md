@@ -36,15 +36,15 @@ Settings: the General tab (theme, saved on this device, no API), the Lease templ
 - `isCategory(item)`: a category, not a type. `alreadyExists(message)`: the 409 label clash → `{ archived }`, else null. `findByLabel(items, label)`: the item with that label, ignoring case and spaces.
 
 ## AuditLogPage.tsx
-- `AuditLogPage`: `/settings/audit-log`, Owner only. GET /audit-log newest first, 25 per page. Filters: Record type, From / To (a reversed range shows an error and doesn't load), "Only this record" chip, Clear all. Table from md (When / who, Action badge, Record (links to `/expenses/<id>` with `from: "audit-log"`; "(deleted)" on the delete entry), Changes, wrapping so it fits), cards on phones. Loading, empty and error states.
+- `AuditLogPage`: `/settings/audit-log`, Owner only. GET /audit-log newest first, 25 per page. Filters: Record type, From / To (a reversed range shows an error and doesn't load), "Only this record" chip, Clear all. Record type filter: Expenses, Payments, Refunds (`PaymentRefund`), Charges. Table from md (When / who, Action badge, Record (EXP / PMT / RFD / INV number; expenses link to `/expenses/<id>` with `from: "audit-log"`; "(deleted)" on the delete entry), Changes, wrapping so it fits), cards on phones. Loading, empty and error states.
 
 ## AuditEntryDetails.tsx
-- `AuditEntryDetails({ entry, lookup })`: an edit's "Amount: $52.50 → $45.00" lines, or a deleted expense's summary and its deleted documents.
+- `AuditEntryDetails({ entry, lookup })`: an edit's "Amount: $52.50 → $45.00" lines (expense, payment, refund, adjusted charge; a line with no "from", like the reason, shows only its value), or a deleted expense's / payment's / refund's summary and its deleted documents, or a recorded refund's summary.
 
 ## auditText.ts
 - `AuditLookup`: optional name lookups (category, type, work type, property, unit, vendor). `AUDIT_FIELD_LABELS`: field → label, in form order.
-- `auditActionLabel(action)`: "Edited", "Deleted", else readable. `auditValueText(field, value, lookup)`: money, dates, hours, payment method, names; null → "–".
-- `auditChangeLines(entry, lookup)`: one line per changed field. `isUpdatedDetails`, `isDeletedDetails`: shape checks of `details`. `deletedSummary(entry)`: "Boiler repair · $640.00 · Repairs & Maintenance · Maple Court" and the document names. `auditRecordNumber(entry)`: "EXP-2026-0042" or null.
+- `auditActionLabel(action)`: "Edited", "Deleted" (expenses), "Payment edited", "Payment deleted", "Refund recorded", "Refund edited", "Refund deleted", "Charge adjusted", else readable. `auditValueText(field, value, lookup)`: money, dates (also `paymentDate`, `refundedOn`), hours, payment method (`method` too), names; null → "–".
+- `auditChangeLines(entry, lookup)`: one line per changed field; a refund edit adds a Deductions line (`deductionsText`: "Cleaning $100.00, Keys $50.00" or "None"); charge.adjusted gives Amount, Invoice (old → new) and Reason. `moneyRecordSummary(entry)`: payment.deleted / refund.deleted ("$900.00 · Zelle · Nov 20, 2026 · for PMT-… · kept: Cleaning $100.00" and the documents) and refund.created (no documents). `isUpdatedDetails`, `isDeletedDetails`: shape checks of `details`. `deletedSummary(entry)`: "Boiler repair · $640.00 · Repairs & Maintenance · Maple Court" and the document names. `auditRecordNumber(entry)`: "EXP-2026-0042", "RFD-…", "PMT-…", an adjusted charge's old "INV-…", or null.
 
 ## useAuditLookup.ts
 - `useAuditLookup()`: an `AuditLookup` from the cached categories, types, work types, properties, units and vendors.
@@ -94,5 +94,5 @@ Settings: the General tab (theme, saved on this device, no API), the Lease templ
 ## Tests (`npm test`)
 - `access.test.ts`: `groupCatalog`, `defaultKeys`, `sameSet`, `managerPropertyNames`, `scopeText`.
 - `expenseLists.test.ts`: `moveKey` (with archived items hidden, ends), `orderByKeys`, `usageText`, `suggestsArchive`, `alreadyExists` (archived or not), `findByLabel`, `isCategory`.
-- `auditText.test.ts`: action labels, value formatting, change lines in form order, deleted summary, record number.
+- `auditText.test.ts`: action labels, value formatting, change lines in form order, deleted summary, record number; payment / refund edits with deductions, the adjusted charge, payment and refund summaries.
 - `billing.test.ts`: `billOnDate` (across months and years), `leadDaysExample` (14 → "Due Nov 1 → billed Oct 18", 1, 28, year change), the 1–28 options.

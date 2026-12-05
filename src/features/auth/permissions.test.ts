@@ -17,6 +17,7 @@ const ACTIONS: Action[] = [
   "lease.edit",
   "charge.create",
   "payment.create",
+  "payment.manage",
   "entry.void",
   "deposit.settle",
   "template.manage",
@@ -90,6 +91,8 @@ describe("can", () => {
     expect(can(m, "access.manage")).toBe(false);
     // Billing settings and "Run billing now" are Owner only, never a switch.
     expect(can(user("PROPERTY_MANAGER", ALL_KEYS), "billing.manage")).toBe(false);
+    // Editing, deleting and refunding payments: Owner only (no key; a manager gets 403).
+    expect(can(m, "payment.manage")).toBe(false);
   });
 
   it("unknown keys grant nothing", () => {
@@ -109,8 +112,12 @@ describe("roles", () => {
 });
 
 describe("canManageDocuments", () => {
+  it("a refund's files are Owner only, even with every key", () => {
+    expect(canManageDocuments(user("PROPERTY_MANAGER", ALL_KEYS), "refunds")).toBe(false);
+  });
+
   it("OWNER manages every owner type; TENANT none", () => {
-    for (const owner of ["leases", "tenants", "units", "properties", "payments"] as const) {
+    for (const owner of ["leases", "tenants", "units", "properties", "payments", "refunds"] as const) {
       expect(canManageDocuments(user("OWNER"), owner)).toBe(true);
       expect(canManageDocuments(user("TENANT", ["leases.manage"]), owner)).toBe(false);
     }

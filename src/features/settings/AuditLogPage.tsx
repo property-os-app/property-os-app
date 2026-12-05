@@ -19,7 +19,12 @@ import type { AuditLogEntry, AuditLogQuery } from "@/types/auditLog";
 
 const PAGE_SIZE = 25;
 /** The record types the log has today (the API takes any string). */
-const ENTITY_TYPES = [{ value: "Expense", label: "Expenses" }];
+const ENTITY_TYPES = [
+  { value: "Expense", label: "Expenses" },
+  { value: "Payment", label: "Payments" },
+  { value: "PaymentRefund", label: "Refunds" },
+  { value: "Charge", label: "Charges" },
+];
 
 /** /settings/audit-log (Owner only; anyone else goes to General). */
 export function AuditLogPage() {
@@ -123,7 +128,7 @@ function AuditLogContent() {
     <SettingsFrame active="audit-log">
       <div className="flex flex-col gap-1">
         <H2>Audit log</H2>
-        <Small>Every edit and delete you made to expenses, newest first. Deleted expenses can only be seen here.</Small>
+        <Small>Every edit and delete of expenses, payments, refunds and charge adjustments, newest first. Deleted records can only be seen here.</Small>
       </div>
 
       <Toolbar>

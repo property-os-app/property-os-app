@@ -12,6 +12,8 @@ export const leaseKeys = {
   detail: (id: string) => ["leases", "detail", id] as const,
   /** GET /leases/:id/ledger. Under ["leases"], so every lease refresh also refreshes ledgers. */
   ledger: (id: string) => ["leases", "ledger", id] as const,
+  /** GET /leases/:id/payments/:paymentId/refunds. Under ["leases"], so money refreshes reach it. */
+  refunds: (leaseId: string, paymentId: string) => ["leases", "refunds", leaseId, paymentId] as const,
   tagSuggestions: ["leases", "tag-suggestions"] as const,
 };
 

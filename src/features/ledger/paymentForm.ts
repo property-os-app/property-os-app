@@ -1,8 +1,8 @@
 /** The Record payment request, and what to do when its reply is lost. No API import, so it is unit-testable. */
-import { toCents } from "@/lib/format";
+import { centsToAmount, formatCurrency, formatDate, toCents } from "@/lib/format";
 import { isFileError } from "@/features/documents/form";
 import type { DocumentCategoryOption } from "@/types/document";
-import type { LedgerEntry, PaymentCreateBody, PaymentRecorded } from "@/types/ledger";
+import type { LedgerEntry, LedgerRefund, PaymentCreateBody, PaymentEditBody, PaymentRecorded, SelectablePaymentMethod } from "@/types/ledger";
 
 /** The category the API gives a file sent with a payment when none is named. */
 const DEFAULT_RECEIPT_CATEGORY = "RECEIPT";
@@ -19,10 +19,10 @@ export function receiptCategory(value: ReceiptValue, options: DocumentCategoryOp
 }
 
 /**
- * POST /leases/:id/payments: plain JSON, or with a file multipart: `data` (the JSON as text, with the file's category when
- * one is chosen) and `file`. Any other field is 400.
+ * POST /leases/:id/payments (and POST .../refunds, the same shape): plain JSON, or with a file multipart: `data` (the JSON as
+ * text, with the file's category when one is chosen) and `file`. Any other field is 400.
  */
-export function paymentRequest(body: PaymentCreateBody, file: File | null, category: string): { body: PaymentCreateBody } | { form: FormData } {
+export function paymentRequest<B extends object = PaymentCreateBody>(body: B, file: File | null, category: string): { body: B } | { form: FormData } {
   if (!file) return { body };
   const form = new FormData();
   form.append("data", JSON.stringify(category ? { ...body, documentCategory: category } : body));
@@ -66,4 +66,40 @@ export function findPayment(entries: LedgerEntry[], body: PaymentCreateBody, kno
 export function receiptErrorField(message: string, status: number): "file" | "documentCategory" | null {
   if (isFileError(message, status)) return "file";
   return message.startsWith("documentCategory") ? "documentCategory" : null;
+}
+
+/** The Record / Edit payment form's values (strings trimmed by the form's schema). */
+export interface PaymentFormValues {
+  amount: number | "";
+  paymentDate: string;
+  method: SelectablePaymentMethod;
+  referenceNumber: string;
+  notes: string;
+}
+
+/** PATCH body: only the fields that changed; a cleared reference or note is sent as null. */
+export function paymentEditBody(before: PaymentFormValues, v: PaymentFormValues): PaymentEditBody {
+  const body: PaymentEditBody = {};
+  const amount = centsToAmount(toCents(v.amount));
+  if (toCents(amount) !== toCents(before.amount)) body.amount = amount;
+  if (v.paymentDate !== before.paymentDate) body.paymentDate = v.paymentDate;
+  if (v.method !== before.method) body.method = v.method;
+  const reference = v.referenceNumber.trim();
+  const notes = v.notes.trim();
+  if (reference !== before.referenceNumber.trim()) body.referenceNumber = reference || null;
+  if (notes !== before.notes.trim()) body.notes = notes || null;
+  return body;
+}
+
+/**
+ * Edit mode's own checks (the API's 409s stay the backup): the amount can't go below what is refunded, and the date can't
+ * move after a refund's date. Field → message, or {}.
+ */
+export function paymentEditErrors(v: Pick<PaymentFormValues, "amount" | "paymentDate">, payment: Pick<LedgerEntry, "refundedAmount">, refunds: Pick<LedgerRefund, "date">[]): Partial<Record<"amount" | "paymentDate", string>> {
+  const errors: Partial<Record<"amount" | "paymentDate", string>> = {};
+  const refunded = toCents(payment.refundedAmount);
+  if (refunded > 0 && toCents(v.amount) < refunded) errors.amount = `${formatCurrency(payment.refundedAmount)} of it is refunded: the amount can't be less than that.`;
+  const firstRefund = refunds.map((r) => r.date).sort()[0];
+  if (firstRefund && v.paymentDate > firstRefund) errors.paymentDate = `A refund is dated ${formatDate(firstRefund)}: the payment date can't be after that.`;
+  return errors;
 }

@@ -28,6 +28,7 @@ import {
   collectionBreakdown,
   collectionNote,
   depositAppliedNote,
+  refundedText,
   depositsHeldNote,
   isPastMonth,
   leaseCountText,
@@ -279,6 +280,7 @@ export function RentRollMonthView() {
                 {summary?.collectionRate === null ? "Nothing billed yet" : `of ${formatCompactCurrency(summary?.totalRentDue)} due`}
                 {collectedNote && <span className="block">{collectedNote}</span>}
                 {depositAppliedNote(summary?.depositApplied) && <span className="block">{depositAppliedNote(summary?.depositApplied)}</span>}
+                {refundedText(summary?.refunded) && <span className="block">{refundedText(summary?.refunded)}</span>}
               </>
             ) : undefined
           }

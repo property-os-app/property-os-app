@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { findPayment, isPaymentAnswer, isUnclearReply, paymentRequest, receiptCategory, receiptErrorField } from "@/features/ledger/paymentForm";
+import { findPayment, isPaymentAnswer, isUnclearReply, paymentEditBody, paymentEditErrors, paymentRequest, receiptCategory, receiptErrorField } from "@/features/ledger/paymentForm";
 import type { LedgerEntry, PaymentCreateBody } from "@/types/ledger";
 
 const body: PaymentCreateBody = { amount: 300, method: "CHECK", paymentDate: "2026-11-25", referenceNumber: "4471" };
@@ -64,5 +64,23 @@ describe("receiptErrorField", () => {
     expect(receiptErrorField("file is empty", 400)).toBe("file");
     expect(receiptErrorField("documentCategory must be one of RECEIPT, OTHER", 400)).toBe("documentCategory");
     expect(receiptErrorField("amount must be greater than 0", 400)).toBeNull();
+  });
+});
+
+describe("edit payment", () => {
+  // api-samples/payment-updated.json: PMT-2026-0121 cash 125.00, notes changed.
+  const before = { amount: 125 as const, paymentDate: "2026-11-03", method: "CASH" as const, referenceNumber: "", notes: "" };
+
+  it("sends only the changed fields; a cleared reference or note is null", () => {
+    expect(paymentEditBody(before, { ...before, notes: "Counted again: 125.00" })).toEqual({ notes: "Counted again: 125.00" });
+    expect(paymentEditBody(before, before)).toEqual({});
+    expect(paymentEditBody({ ...before, referenceNumber: "R-1" }, { ...before, amount: 130, method: "CHECK" })).toEqual({ amount: 130, method: "CHECK", referenceNumber: null });
+  });
+
+  it("the amount can't go below what is refunded, the date not after a refund", () => {
+    const e = paymentEditErrors({ amount: 800, paymentDate: "2026-11-21" }, { refundedAmount: "900.00" }, [{ date: "2026-11-20" }]);
+    expect(e.amount).toBe("$900.00 of it is refunded: the amount can't be less than that.");
+    expect(e.paymentDate).toBe("A refund is dated Nov 20, 2026: the payment date can't be after that.");
+    expect(paymentEditErrors({ amount: 900, paymentDate: "2026-11-20" }, { refundedAmount: "900.00" }, [{ date: "2026-11-20" }])).toEqual({});
   });
 });

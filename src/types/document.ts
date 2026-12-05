@@ -1,10 +1,16 @@
 /** Types for the documents endpoints. Source: ../property-os-api/docs/frontend-handoff/API.md section 4 ("Document", "DocumentDownload") and Documents (GET /documents/categories). */
 
 /** The kind of record a document belongs to. A payment's documents are also documents of its lease. */
-export type DocumentOwner = "leases" | "tenants" | "units" | "properties" | "payments" | "expenses";
+export type DocumentOwner = "leases" | "tenants" | "units" | "properties" | "payments" | "refunds" | "expenses";
 
-/** One record with documents: its path is /{owner}/:ownerId/documents, or /leases/:leaseId/payments/:ownerId/documents. */
-export type DocumentRef = { owner: Exclude<DocumentOwner, "payments">; ownerId: string } | { owner: "payments"; ownerId: string; leaseId: string };
+/**
+ * One record with documents: its path is /{owner}/:ownerId/documents, /leases/:leaseId/payments/:ownerId/documents, or a
+ * refund's /leases/:leaseId/payments/:paymentId/refunds/:ownerId/documents (listed only there, not under the lease or payment).
+ */
+export type DocumentRef =
+  | { owner: Exclude<DocumentOwner, "payments" | "refunds">; ownerId: string }
+  | { owner: "payments"; ownerId: string; leaseId: string }
+  | { owner: "refunds"; ownerId: string; leaseId: string; paymentId: string };
 
 /** One category of an owner type: send `value`, show `label`. */
 export interface DocumentCategoryOption {
@@ -57,6 +63,9 @@ export interface Document {
   /** The payment ("PMT-YYYY-NNNN") a lease's document belongs to; both null on every other document. */
   paymentId: string | null;
   paymentNumber: string | null;
+  /** The refund ("RFD-YYYY-NNNN") a lease's document belongs to (its proof); both null on every other document. */
+  refundId?: string | null;
+  refundNumber?: string | null;
   /** The expense the document belongs to; null on every other document. */
   expenseId?: string | null;
 }

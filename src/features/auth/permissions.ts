@@ -19,6 +19,7 @@ export type Action =
   | "lease.edit"
   | "charge.create"
   | "payment.create"
+  | "payment.manage"
   | "entry.void"
   | "deposit.settle"
   | "template.manage"
@@ -33,6 +34,7 @@ export type Action =
 /**
  * The backend permission key each action needs (API.md, Permissions). null = OWNER only, never a switch.
  * lease.edit also covers activate, end and delete draft, and picking a lease template; charge.create also covers billing a partial month.
+ * payment.manage (OWNER only) edits, deletes and refunds payments, and edits and deletes refunds and their files.
  * deposit.settle (money.record) saves a deposit settlement, also inside End lease; entry.void also covers voiding the rent after the end.
  * template.manage covers every lease template write (create, new version, details, default, archive, delete, live preview).
  * vendor.manage covers create, edit, archive, unarchive and delete. expense.record only gates "Add expense": every expense
@@ -54,6 +56,7 @@ const ACTION_KEYS: Record<Action, string | null> = {
   "lease.edit": "leases.manage",
   "charge.create": "money.record",
   "payment.create": "money.record",
+  "payment.manage": null,
   "entry.void": "money.void",
   "deposit.settle": "money.record",
   "template.manage": "templates.manage",
@@ -76,7 +79,7 @@ export function can(me: Pick<Me, "role" | "permissions">, action: Action): boole
 
 /**
  * Uploading and deleting documents needs the owner record's edit permission (API.md, Documents): leases.manage,
- * tenants.create_edit, units.create_edit, properties.edit, expenses.record or, for a payment's files, money.record. The property photo uses property.edit too.
+ * tenants.create_edit, units.create_edit, properties.edit, expenses.record or, for a payment's files, money.record. A refund's files: OWNER only. The property photo uses property.edit too.
  */
 const DOCUMENT_ACTIONS: Record<DocumentOwner, Action> = {
   leases: "lease.edit",
@@ -84,6 +87,7 @@ const DOCUMENT_ACTIONS: Record<DocumentOwner, Action> = {
   units: "unit.edit",
   properties: "property.edit",
   payments: "payment.create",
+  refunds: "payment.manage",
   expenses: "expense.record",
 };
 

@@ -9,6 +9,8 @@ export interface MenuItem {
   onSelect: () => void;
   destructive?: boolean;
   disabled?: boolean;
+  /** Small muted text under the label, e.g. why the item is disabled ("Delete the refunds first."). */
+  hint?: string;
 }
 
 /**
@@ -48,7 +50,14 @@ export function KebabMenu({ items, label = "More actions", className, trigger }:
               className={cn("flex items-center gap-2.5 rounded-badge px-2.5 py-2 text-left text-body max-md:min-h-11 hover:bg-surface-3 disabled:opacity-50 [&>svg]:size-4", it.destructive ? "text-danger" : "text-text-primary")}
             >
               {it.icon}
-              {it.label}
+              {it.hint ? (
+                <span className="flex flex-col">
+                  {it.label}
+                  <span className="text-caption text-text-secondary">{it.hint}</span>
+                </span>
+              ) : (
+                it.label
+              )}
             </button>
           ))}
         </div>

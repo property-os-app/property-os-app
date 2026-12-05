@@ -10,7 +10,9 @@ import type { Document, DocumentCategories, DocumentDownload, DocumentRef, Liste
 const documentsPath = (target: DocumentRef) =>
   target.owner === "payments"
     ? `/leases/${encodeURIComponent(target.leaseId)}/payments/${encodeURIComponent(target.ownerId)}/documents`
-    : `/${target.owner}/${encodeURIComponent(target.ownerId)}/documents`;
+    : target.owner === "refunds"
+      ? `/leases/${encodeURIComponent(target.leaseId)}/payments/${encodeURIComponent(target.paymentId)}/refunds/${encodeURIComponent(target.ownerId)}/documents`
+      : `/${target.owner}/${encodeURIComponent(target.ownerId)}/documents`;
 
 /** A lease's list has its payments' files too, a unit's list its leases' documents and their payments' files. */
 const LIST_QUERY: Partial<Record<DocumentRef["owner"], Record<string, string>>> = {
@@ -53,6 +55,8 @@ function refreshDocuments(qc: QueryClient, target: DocumentRef) {
     void qc.invalidateQueries({ queryKey: documentKeys.list({ owner: "leases", ownerId: target.leaseId }) });
     void qc.invalidateQueries({ queryKey: leaseKeys.ledger(target.leaseId) });
   }
+  // A refund's files are listed only under the refund; the ledger counts them (documentCount on its REFUND entry).
+  if (target.owner === "refunds") void qc.invalidateQueries({ queryKey: leaseKeys.ledger(target.leaseId) });
 }
 
 /** POST /{owner}/:id/documents with a multipart body from `documentForm`. Refreshes that owner's list. */

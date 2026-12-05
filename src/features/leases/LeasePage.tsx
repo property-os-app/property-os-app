@@ -223,6 +223,7 @@ function LeaseDetail({ lease }: { lease: Lease }) {
   const canCharge = can(user, "charge.create");
   const canPay = can(user, "payment.create");
   const canVoid = can(user, "entry.void");
+  const canManagePayments = can(user, "payment.manage");
   const canSettle = can(user, "deposit.settle");
 
   // An old (history-only) lease is never billed: no ledger call, no Ledger tab, no money actions.
@@ -432,7 +433,18 @@ function LeaseDetail({ lease }: { lease: Lease }) {
               label="Total paid"
               loading={ledger.isPending}
               value={summary ? formatCurrency(summary.totalPaid) : <Dash />}
-              note={ledger.isError ? ledgerRetry : summary ? `of ${formatCurrency(summary.totalCharged)} charged` : <Dash />}
+              note={
+                ledger.isError ? (
+                  ledgerRetry
+                ) : summary ? (
+                  <>
+                    of {formatCurrency(summary.totalCharged)} charged
+                    {toCents(summary.totalRefunded) > 0 && <span className="block">Refunded {formatCurrency(summary.totalRefunded)}</span>}
+                  </>
+                ) : (
+                  <Dash />
+                )
+              }
               className={summary ? "text-success" : undefined}
             />
             <EndTile lease={lease} />
@@ -480,7 +492,7 @@ function LeaseDetail({ lease }: { lease: Lease }) {
             <EmptyState icon={<Wallet strokeWidth={1.5} />} title="No ledger on a draft" description="Activate the lease to add charges and payments." />
           </Card>
         ) : (
-          <LedgerView lease={lease} canVoid={canVoid} canCharge={canCharge} canPay={canPay} onOpenDeposit={openDeposit} />
+          <LedgerView lease={lease} canVoid={canVoid} canCharge={canCharge} canPay={canPay} canManagePayments={canManagePayments} onOpenDeposit={openDeposit} />
         )
       ) : tab === "details" ? (
         <DetailsTab
