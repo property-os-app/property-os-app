@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { X } from "lucide-react";
 import { Controller, useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Button, Caption, CurrencyInput, Input, Select, Textarea } from "@/components/atoms";
-import { FormField, InlineError, toast } from "@/components/molecules";
+import { Button, Caption, CurrencyInput, Input, Select, Small, Textarea } from "@/components/atoms";
+import { Combobox, FormField, InlineError, toast, type ComboboxAction } from "@/components/molecules";
 import { Modal } from "@/components/organisms";
-import { ApiError } from "@/lib/api";
+import { ApiError, errorText } from "@/lib/api";
 import { formatFileSize } from "@/lib/files";
 import { centsToAmount, toCents } from "@/lib/format";
 import { applyServerErrorBy } from "@/lib/forms";
@@ -31,12 +32,11 @@ import { useProperties } from "@/features/properties/hooks";
 import { useScope } from "@/features/scope/scopeContext";
 import { useUnits } from "@/features/units/hooks";
 import { useVendors } from "@/features/vendors/hooks";
-import { findByLabel, LIST_WORDS } from "@/features/settings/expenseLists";
+import { alreadyExists, findByLabel, LIST_WORDS } from "@/features/settings/expenseLists";
+import { useCreateListItem } from "@/features/settings/hooks";
+import { createLabel, labelError, newCategoryDefaultType } from "@/features/expenses/quickCreate";
 import { ListItemModal } from "@/features/settings/ListItemModal";
 import type { Expense, ExpenseListKind } from "@/types/expense";
-
-/** The "+ Add new category…" / "+ Add new type…" option at the bottom of the Category and Type selects (Owner only). */
-const ADD_NEW = "__add_new__";
 
 export interface ExpenseFormModalProps {
   /** Edit this expense (only when its allowedActions.edit); without it the modal records a new one. */
@@ -50,6 +50,9 @@ export interface ExpenseFormModalProps {
  * property's units and clears when the property changes; vendors are active ones (plus the expense's own, even archived).
  * "Portfolio-wide (no single property)" is Owner only. A manager saving a REJECTED expense resubmits it. An expense from a
  * maintenance ticket shows its property and unit read-only (they follow the ticket).
+ * Category and Type are searchable (Combobox). The Owner also gets one command: "+ Add new…" (the Settings modal) with nothing
+ * typed, or with text, when no item has that label, "+ Create "{text}"": a category is created at once (default type: the type
+ * picked, else CPA deductible), a type after a one-click Deductible / Not deductible choice; then it is selected.
  * Hours + hourly rate work out the amount (live "1.75 h × $30.00 = $52.50"): on create the amount is then read-only and
  * left out of the body; on edit it stays editable, and typing only a new amount says it clears hours × rate. Picking a
  * vendor paid by the hour fills an empty rate. On create, invoices and payment slips go with the expense in one multipart
@@ -73,6 +76,11 @@ export function ExpenseFormModal({ expense, onSaved, onClose }: ExpenseFormModal
   // "+ Add new…" (Owner): which list's modal is open, and the note under that field afterwards ("already exists, selected").
   const [adding, setAdding] = useState<ExpenseListKind | null>(null);
   const [listNote, setListNote] = useState<{ list: ExpenseListKind; text: string } | null>(null);
+  // "+ Create": the type label waiting for its Deductible / Not deductible choice, and which list is saving.
+  const [typeDraft, setTypeDraft] = useState<string | null>(null);
+  const [creating, setCreating] = useState<ExpenseListKind | null>(null);
+  const createCategory = useCreateListItem("categories");
+  const createType = useCreateListItem("types");
   // A new item to select once the refreshed list renders its option (a select can't show a value it has no option for).
   const pendingPick = useRef<{ list: ExpenseListKind; key: string } | null>(null);
 
@@ -170,19 +178,65 @@ export function ExpenseFormModal({ expense, onSaved, onClose }: ExpenseFormModal
     const type = defaultTypeOf(key);
     if (type && !touched) setValue("type", type, { shouldDirty: true, shouldValidate: !!errors.type });
   };
-  const categoryField = register("category", { onChange: (e: { target: { value: string } }) => followCategory(e.target.value) });
-  const typeField = register("type", { onChange: () => setTypeTouched(true) });
+  /** POST a category or type made from the typed text, then select it. 409 "already exists": as from the add modal. */
+  const quickCreate = async (list: ExpenseListKind, label: string, taxDeductible = true) => {
+    const field = list === "categories" ? "category" : "type";
+    setListNote(null);
+    const tooLong = labelError(label);
+    if (tooLong) {
+      setTypeDraft(null);
+      return setError(field, { message: tooLong });
+    }
+    const defaultType = newCategoryDefaultType(types.data, getValues("type"));
+    if (list === "categories" && !defaultType) return setError(field, { message: "The expense types haven't loaded yet. Try again." });
+    setCreating(list);
+    try {
+      const created = list === "categories" ? await createCategory.mutateAsync({ label, defaultType }) : await createType.mutateAsync({ label, taxDeductible });
+      setTypeDraft(null);
+      toast.success(`Added ${LIST_WORDS[list].one} "${created.label}"`);
+      select(list, created.key);
+    } catch (err) {
+      setTypeDraft(null);
+      const message = errorText(err);
+      const conflict = err instanceof ApiError && err.status === 409 ? alreadyExists(message) : null;
+      if (conflict) void onExists(list, label, conflict.archived);
+      else setError(field, { message });
+    } finally {
+      setCreating(null);
+    }
+  };
 
-  /** "+ Add new…" keeps the current choice in the select and opens the add modal; any other option goes to the form as usual. */
-  const pickOrAdd =
-    (list: ExpenseListKind, onChange: (e: React.ChangeEvent<HTMLSelectElement>) => unknown) => (e: React.ChangeEvent<HTMLSelectElement>) => {
-      setListNote(null);
-      if (e.target.value === ADD_NEW) {
-        e.target.value = getValues(list === "categories" ? "category" : "type");
-        setAdding(list);
-        return;
-      }
-      void onChange(e);
+  /** The Owner's one command under a picker: "+ Add new…" with nothing typed; with text, "+ Create "{text}"" when no item has that label. */
+  const listActions =
+    (list: ExpenseListKind) =>
+    (typed: string): ComboboxAction[] => {
+      // Nothing typed: "+ Add new…" (the Settings modal).
+      if (!typed.trim())
+        return [
+          {
+            key: "add",
+            label: `+ Add new ${LIST_WORDS[list].one}…`,
+            onSelect: () => {
+              setListNote(null);
+              setTypeDraft(null);
+              setAdding(list);
+            },
+          },
+        ];
+      // Text typed: only "+ Create", and only when no item has that label.
+      const label = createLabel(list === "categories" ? categories.data : types.data, typed);
+      if (!label) return [];
+      return [
+        {
+          key: "create",
+          label: `+ Create "${label}"`,
+          onSelect: () => {
+            if (list === "categories") return void quickCreate("categories", label);
+            setListNote(null);
+            setTypeDraft(label);
+          },
+        },
+      ];
     };
 
   /** Put a category (its default type follows) or a type in the form. Its option must already be on screen. */
@@ -264,40 +318,96 @@ export function ExpenseFormModal({ expense, onSaved, onClose }: ExpenseFormModal
         <FormField label="Date" htmlFor="ef-date" required error={errors.date?.message}>
           <Input id="ef-date" type="date" {...register("date")} />
         </FormField>
-        <FormField
-          label="Category"
-          htmlFor="ef-category"
-          required
-          error={errors.category?.message}
-          help={listNote?.list === "categories" ? listNote.text : undefined}
-        >
-          <Select id="ef-category" {...categoryField} onChange={pickOrAdd("categories", categoryField.onChange)}>
-            <option value="">{categories.isPending ? "Loading categories..." : "Choose a category"}</option>
-            {formOptions(categories.data, expense ? { key: expense.category, label: expense.categoryLabel } : null).map((o) => (
-              <option key={o.value} value={o.value}>
-                {o.label}
-              </option>
-            ))}
-            {isOwner && categories.data && <option value={ADD_NEW}>+ Add new category…</option>}
-          </Select>
-        </FormField>
-        <FormField
-          label="Type"
-          htmlFor="ef-type"
-          required
-          error={errors.type?.message}
-          help={listNote?.list === "types" ? listNote.text : "Set from the category; change it if needed."}
-        >
-          <Select id="ef-type" {...typeField} onChange={pickOrAdd("types", typeField.onChange)}>
-            <option value="">{types.isPending ? "Loading types..." : "Choose a category first"}</option>
-            {formOptions(types.data, expense ? { key: expense.type, label: expense.typeLabel } : null).map((o) => (
-              <option key={o.value} value={o.value}>
-                {o.label}
-              </option>
-            ))}
-            {isOwner && types.data && <option value={ADD_NEW}>+ Add new type…</option>}
-          </Select>
-        </FormField>
+        <Controller
+          control={control}
+          name="category"
+          render={({ field }) => (
+            <FormField
+              label="Category"
+              htmlFor="ef-category"
+              required
+              error={errors.category?.message}
+              help={creating === "categories" ? "Adding the category..." : listNote?.list === "categories" ? listNote.text : undefined}
+            >
+              <Combobox
+                id="ef-category"
+                ref={field.ref}
+                name={field.name}
+                options={formOptions(categories.data, expense ? { key: expense.category, label: expense.categoryLabel } : null)}
+                value={field.value}
+                onBlur={field.onBlur}
+                onChange={(key) => {
+                  setListNote(null);
+                  field.onChange(key);
+                  followCategory(key);
+                }}
+                listLabel="Category"
+                placeholder={categories.isPending ? "Loading categories..." : "Choose a category"}
+                disabled={creating === "categories"}
+                actions={isOwner && categories.data ? listActions("categories") : undefined}
+              />
+            </FormField>
+          )}
+        />
+        <div className="flex min-w-0 flex-col gap-2">
+          <Controller
+            control={control}
+            name="type"
+            render={({ field }) => (
+              <FormField
+                label="Type"
+                htmlFor="ef-type"
+                required
+                error={errors.type?.message}
+                help={listNote?.list === "types" ? listNote.text : "Set from the category; change it if needed."}
+              >
+                <Combobox
+                  id="ef-type"
+                  ref={field.ref}
+                  name={field.name}
+                  options={formOptions(types.data, expense ? { key: expense.type, label: expense.typeLabel } : null)}
+                  value={field.value}
+                  onBlur={field.onBlur}
+                  onChange={(key) => {
+                    setListNote(null);
+                    setTypeDraft(null);
+                    field.onChange(key);
+                    setTypeTouched(true);
+                  }}
+                  listLabel="Type"
+                  placeholder={types.isPending ? "Loading types..." : "Choose a category first"}
+                  disabled={creating === "types"}
+                  actions={isOwner && types.data ? listActions("types") : undefined}
+                />
+              </FormField>
+            )}
+          />
+          {typeDraft !== null && (
+            <div role="group" aria-label={`Add type "${typeDraft}"`} className="flex flex-wrap items-center gap-2 rounded-card border border-border-subtle bg-surface-2 p-2">
+              <Small className="flex-1 wrap-anywhere">
+                Add &ldquo;{typeDraft}&rdquo; as
+              </Small>
+              <Button
+                size="sm"
+                variant="ghost"
+                iconOnly
+                aria-label="Cancel"
+                icon={<X size={14} strokeWidth={1.5} />}
+                disabled={creating === "types"}
+                onClick={() => setTypeDraft(null)}
+                className="max-md:size-11"
+              />
+              <span className="flex basis-full gap-2">
+                <Button size="sm" autoFocus disabled={creating === "types"} onClick={() => void quickCreate("types", typeDraft, true)} className="max-md:h-11">
+                  Deductible
+                </Button>
+                <Button size="sm" disabled={creating === "types"} onClick={() => void quickCreate("types", typeDraft, false)} className="max-md:h-11">
+                  Not deductible
+                </Button>
+              </span>
+            </div>
+          )}
+        </div>
         <FormField label="Work type" htmlFor="ef-work" error={errors.workType?.message}>
           <Select id="ef-work" {...register("workType")}>
             <option value="">{workTypes.isPending ? "Loading work types..." : "Not set"}</option>

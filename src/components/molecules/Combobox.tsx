@@ -16,6 +16,14 @@ export interface ComboboxOption {
   keywords?: string;
 }
 
+/** A command at the bottom of the list (e.g. "+ Create …"): never filtered, picked like an option, but calls `onSelect` instead of `onChange`. */
+export interface ComboboxAction {
+  key: string;
+  label: string;
+  /** Gets the text typed when it was picked ("" when nothing was typed). */
+  onSelect: (query: string) => void;
+}
+
 export interface ComboboxProps {
   id?: string;
   name?: string;
@@ -33,16 +41,19 @@ export interface ComboboxProps {
   invalid?: boolean;
   "aria-describedby"?: string;
   className?: string;
+  /** Commands listed after the options, from the text typed now ("" when nothing is typed). */
+  actions?: (query: string) => readonly ComboboxAction[];
 }
 
 /**
  * Searchable select (WAI-ARIA combobox with a listbox). Click, type or ↓ opens the list; typing narrows it (`matchesQuery`
  * over label, description and keywords); nothing typed shows every option. ↑ ↓ Home End move, Enter picks, Esc closes the list
  * only (not the modal or drawer around it). Tab or leaving without a pick keeps the value. The list sits under the field without a
- * portal, so it works inside modals and drawers (their body scrolls to show it). 44px rows under md.
+ * portal, so it works inside modals and drawers (their body scrolls to show it). 44px rows under md. `actions` add commands after the
+ * options (↑ ↓ and Enter reach them too).
  */
 export const Combobox = React.forwardRef<HTMLInputElement, ComboboxProps>(function Combobox(
-  { id, name, options, value, onChange, onBlur, listLabel, placeholder, noMatchesText = "No matches", disabled, invalid, "aria-describedby": describedBy, className },
+  { id, name, options, value, onChange, onBlur, listLabel, placeholder, noMatchesText = "No matches", disabled, invalid, "aria-describedby": describedBy, className, actions },
   ref,
 ) {
   const autoId = React.useId();
@@ -60,6 +71,8 @@ export const Combobox = React.forwardRef<HTMLInputElement, ComboboxProps>(functi
   const selectedText = selected ? (selected.selectedLabel ?? selected.label) : "";
   const filter = (q: string | null) => (q ? options.filter((o) => matchesQuery(q, [o.label, o.description, o.keywords])) : options);
   const shown = filter(query);
+  const commands = actions?.(query ?? "") ?? [];
+  const count = shown.length + commands.length;
   const showClear = !disabled && (value !== "" || Boolean(query));
 
   const setRefs = (el: HTMLInputElement | null) => {
@@ -70,8 +83,9 @@ export const Combobox = React.forwardRef<HTMLInputElement, ComboboxProps>(functi
 
   const openWith = (q: string | null) => {
     const list = filter(q);
+    const total = list.length + (actions?.(q ?? "").length ?? 0);
     setQuery(q);
-    setActive(initialActive(Boolean(q), list.length, list.findIndex((o) => o.value === value)));
+    setActive(initialActive(Boolean(q), total, list.findIndex((o) => o.value === value)));
     setOpen(true);
   };
   const close = React.useCallback(() => {
@@ -82,6 +96,16 @@ export const Combobox = React.forwardRef<HTMLInputElement, ComboboxProps>(functi
   const pick = (o: ComboboxOption) => {
     close();
     onChange(o.value);
+  };
+  const run = (a: ComboboxAction) => {
+    const typed = query ?? "";
+    close();
+    a.onSelect(typed);
+  };
+  /** Pick the option or run the command at index i (options first, then commands). */
+  const choose = (i: number) => {
+    if (i < shown.length) pick(shown[i]);
+    else if (commands[i - shown.length]) run(commands[i - shown.length]);
   };
 
   // Esc closes the list only: caught on window before the dialog's own (document, capture) listener sees it.
@@ -111,7 +135,7 @@ export const Combobox = React.forwardRef<HTMLInputElement, ComboboxProps>(functi
       // Never submits the form from here (like a native select).
       e.preventDefault();
       if (!open) openWith(null);
-      else if (shown[active]) pick(shown[active]);
+      else if (active >= 0) choose(active);
       return;
     }
     if (e.key === "Tab") {
@@ -128,7 +152,7 @@ export const Combobox = React.forwardRef<HTMLInputElement, ComboboxProps>(functi
       return;
     }
     e.preventDefault();
-    setActive(moveActive(e.key, active, shown.length));
+    setActive(moveActive(e.key, active, count));
   };
 
   return (
@@ -151,7 +175,7 @@ export const Combobox = React.forwardRef<HTMLInputElement, ComboboxProps>(functi
         aria-autocomplete="list"
         aria-expanded={open}
         aria-controls={open ? listId : undefined}
-        aria-activedescendant={open && active >= 0 && active < shown.length ? optionId(active) : undefined}
+        aria-activedescendant={open && active >= 0 && active < count ? optionId(active) : undefined}
         aria-describedby={describedBy}
         invalid={invalid}
         disabled={disabled}
@@ -214,12 +238,32 @@ export const Combobox = React.forwardRef<HTMLInputElement, ComboboxProps>(functi
                 {o.description && <span className="truncate text-small font-normal text-text-secondary">{o.description}</span>}
               </li>
             ))}
+            {commands.map((a, j) => {
+              const i = shown.length + j;
+              return (
+                <li
+                  key={`action-${a.key}`}
+                  id={optionId(i)}
+                  role="option"
+                  aria-selected={false}
+                  onClick={() => run(a)}
+                  onMouseMove={() => i !== active && setActive(i)}
+                  className={cn(
+                    "flex cursor-pointer items-center rounded-badge px-2.5 py-2 text-body font-semibold text-text-primary max-md:min-h-11",
+                    j === 0 && shown.length > 0 && "mt-1 border-t border-border-subtle",
+                    i === active && "bg-surface-3",
+                  )}
+                >
+                  <span className="truncate">{a.label}</span>
+                </li>
+              );
+            })}
           </ul>
-          {shown.length === 0 && <div className="px-2.5 py-2 text-body text-text-secondary">{noMatchesText}</div>}
+          {shown.length === 0 && commands.length === 0 && <div className="px-2.5 py-2 text-body text-text-secondary">{noMatchesText}</div>}
         </div>
       )}
       <span role="status" className="sr-only">
-        {open && query ? (shown.length === 0 ? noMatchesText : `${shown.length} ${shown.length === 1 ? "match" : "matches"}`) : ""}
+        {open && query ? (shown.length === 0 ? (commands.length ? `${noMatchesText}. ${commands.map((a) => a.label).join(", ")}` : noMatchesText) : `${shown.length} ${shown.length === 1 ? "match" : "matches"}`) : ""}
       </span>
     </div>
   );
