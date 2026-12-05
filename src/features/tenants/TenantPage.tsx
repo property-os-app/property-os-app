@@ -17,6 +17,8 @@ import { creditAmount } from "@/features/ledger/cards";
 import { useLedger } from "@/features/ledger/hooks";
 import type { LeasePageState } from "@/features/leases/LeasePage";
 import { LeaseWizard } from "@/features/leases/LeaseWizard";
+import { LeaseEndModal } from "@/features/leases/LeaseEndModal";
+import { endActionLabel } from "@/features/leases/leaseEnd";
 import { balanceTone, balanceToneClass, balanceValueText, dueNote, dueState, leaseEndsNote } from "@/features/leases/stats";
 import { BackBreadcrumb, PageSkeleton, Tile } from "@/features/shared/DetailParts";
 import { useGoBack, useTabParam } from "@/features/shared/detailNav";
@@ -31,6 +33,7 @@ import { LeaseholdersCard } from "@/features/leases/LeaseholdersCard";
 import { TermCard } from "@/features/leases/TermCard";
 import { AddedByLine, TenantContactCard, TenantCurrentLease, TenantNotesCard, TenantPersonalCard } from "@/features/tenants/TenantOverview";
 import { RentStatusBadge, TenantLeaseBadge } from "@/features/tenants/TenantParts";
+import type { Lease } from "@/types/lease";
 import type { TenantDetail } from "@/types/tenant";
 
 type Tab = "overview" | "leases" | "documents";
@@ -52,6 +55,8 @@ function PageTop({ current }: { current: ReactNode }) {
 /**
  * /tenants/:id: one tenant. Header card (avatar, name, type and contact, lease and rent badges, Edit / Delete by role,
  * Rent / Balance / Lease ends tiles from the current ACTIVE lease) and Overview / Leases / Documents tabs kept in ?tab=.
+ * With an ACTIVE lease and lease.edit, "End lease" (or "Cancel lease" before it starts) in the header and the Current lease card
+ * opens the lease page's LeaseEndModal for it; ending refreshes the leases, so the page updates.
  */
 export function TenantPage() {
   const { id = "" } = useParams();
@@ -104,11 +109,15 @@ function TenantDetailView({ tenant }: { tenant: TenantDetail }) {
   const [editing, setEditing] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [addingLease, setAddingLease] = useState(false);
+  // The lease being ended: kept while the modal is open, since ending it drops it from `active`.
+  const [ending, setEnding] = useState<Lease | null>(null);
 
   const current = leases.data ? currentLease(leases.data) : undefined;
   const active = current?.status === "ACTIVE" ? current : undefined;
   const canEdit = can(user, "tenant.edit");
   const canDelete = can(user, "tenant.delete");
+  const canEnd = Boolean(active) && can(user, "lease.edit");
+  const endLease = canEnd && active ? () => setEnding(active) : undefined;
   /** Leases opened here go back to this tenant (its Leases tab). */
   const leaseState: LeasePageState = { from: "tenant", tenant: { id: tenant.id, name: tenant.fullName } };
 
@@ -137,11 +146,16 @@ function TenantDetailView({ tenant }: { tenant: TenantDetail }) {
               </div>
             </div>
             {/* Phones: the buttons fill the width, two per row, 44px tall. */}
-            {(canEdit || canDelete) && (
+            {(canEdit || canDelete || endLease) && (
               <div className="flex flex-wrap items-center gap-2 max-md:[&>*]:h-11 max-md:[&>*]:min-w-[calc(50%-0.25rem)] max-md:[&>*]:flex-1 lg:shrink-0 lg:justify-end">
                 {canDelete && (
                   <Button variant="ghost" icon={<Trash2 size={16} strokeWidth={1.5} />} onClick={() => setDeleting(true)}>
                     Delete
+                  </Button>
+                )}
+                {endLease && active && (
+                  <Button onClick={endLease}>
+                    {endActionLabel(active)}
                   </Button>
                 )}
                 {canEdit && (
@@ -189,7 +203,7 @@ function TenantDetailView({ tenant }: { tenant: TenantDetail }) {
           <div className={cn("flex min-w-0 flex-col gap-6", tenant.notes?.trim() ? "lg:col-span-8" : "lg:col-span-12")}>
             {active && (
               <>
-                <TenantCurrentLease lease={active} leaseState={leaseState} credit={credit} />
+                <TenantCurrentLease lease={active} leaseState={leaseState} credit={credit} onEnd={endLease} />
                 <TermCard lease={active} canEdit={false} canVoid={false} />
                 <LeaseholdersCard lease={active} tenantState={{ from: "tenant", tenant: { id: tenant.id, name: tenant.fullName } }} currentTenantId={tenant.id} />
               </>
@@ -212,6 +226,7 @@ function TenantDetailView({ tenant }: { tenant: TenantDetail }) {
       )}
 
       {editing && <TenantFormModal tenantId={tenant.id} onClose={() => setEditing(false)} />}
+      {ending && <LeaseEndModal lease={ending} onClose={() => setEnding(null)} />}
       {addingLease && <LeaseWizard presetTenantId={tenant.id} onClose={() => setAddingLease(false)} />}
       <TenantDeleteDialog tenant={deleting ? tenant : null} onClose={() => setDeleting(false)} onDeleted={goBack} />
     </>

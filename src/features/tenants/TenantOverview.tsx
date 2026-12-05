@@ -6,6 +6,7 @@ import { formatCurrency, formatDate, formatTimestampDate, parseDateOnly } from "
 import { paymentFrequencyLabels, tenantTypeLabels } from "@/lib/labels";
 import { roleLabel } from "@/features/auth/permissions";
 import type { LeasePageState } from "@/features/leases/LeasePage";
+import { endActionLabel } from "@/features/leases/leaseEnd";
 import { LeaseBadge } from "@/features/leases/LeaseParts";
 import { balanceTone, balanceToneClass, balanceValueText, dueNote, dueState, leaseEndsNote, leasePeriod } from "@/features/leases/stats";
 import { ContactActions } from "@/features/shared/ContactActions";
@@ -20,7 +21,7 @@ const orNotProvided = (value: string | null | undefined) => (value?.trim() ? val
  * The tenant's ACTIVE lease: unit, lease number and period, badge, "Open lease" (with `leaseState`), Rent / Balance / Lease
  * ends tiles. `credit`: the ledger's summary.credit, shown as "Credit $X" instead of the balance.
  */
-export function TenantCurrentLease({ lease, leaseState, credit }: { lease: Lease; leaseState: LeasePageState; credit: string | null }) {
+export function TenantCurrentLease({ lease, leaseState, credit, onEnd }: { lease: Lease; leaseState: LeasePageState; credit: string | null; onEnd?: () => void }) {
   const navigate = useNavigate();
   const due = dueState(lease);
   return (
@@ -30,6 +31,11 @@ export function TenantCurrentLease({ lease, leaseState, credit }: { lease: Lease
       action={
         <>
           <LeaseBadge lease={lease} />
+          {onEnd && (
+            <Button size="sm" variant="ghost" onClick={onEnd} className="max-md:h-11">
+              {endActionLabel(lease)}
+            </Button>
+          )}
           <Button size="sm" onClick={() => void navigate(`/leases/${encodeURIComponent(lease.id)}`, { state: leaseState })} className="max-md:h-11">
             Open lease
           </Button>
