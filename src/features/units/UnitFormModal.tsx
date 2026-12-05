@@ -17,7 +17,7 @@ export interface UnitFormModalProps {
   unit?: Unit;
   /** Create only: the preselected property (the current scope or the page it was opened from). */
   defaultPropertyId?: string | null;
-  /** "Add unit 1 of N" after Add Property: changes the title and buttons. */
+  /** "Add unit 1 of N" after Add property: changes the title and buttons. */
   step?: { index: number; total: number };
   /** After a successful save. Defaults to onClose. In a chain the parent opens the next step or closes. */
   onSaved?: (unit: Unit) => void;

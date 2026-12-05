@@ -150,7 +150,7 @@ function LeasesList() {
   const addButton = (variant: "primary" | "secondary") =>
     canCreate ? (
       <Button variant={variant} icon={<Plus size={16} strokeWidth={1.5} />} onClick={() => setAdding(true)}>
-        Add Lease
+        Add lease
       </Button>
     ) : undefined;
 

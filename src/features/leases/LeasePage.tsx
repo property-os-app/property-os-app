@@ -303,7 +303,7 @@ function LeaseDetail({ lease }: { lease: Lease }) {
   const payButton = (primaryVariant: boolean) =>
     canPay && (
       <Button variant={primaryVariant ? "primary" : "secondary"} disabled={summary === undefined} onClick={() => setPaying(true)}>
-        Record Payment
+        Record payment
       </Button>
     );
 
@@ -315,10 +315,10 @@ function LeaseDetail({ lease }: { lease: Lease }) {
           Delete draft
         </Button>
         <Button icon={editIcon} disabled={busy} onClick={() => setEditing(true)}>
-          Edit
+          Edit draft
         </Button>
         <Button variant="primary" disabled={busy} aria-busy={busy || undefined} onClick={() => void onActivate()}>
-          {busy ? "Activating..." : "Activate"}
+          {busy ? "Activating..." : "Activate lease"}
         </Button>
       </>
     );
@@ -328,7 +328,7 @@ function LeaseDetail({ lease }: { lease: Lease }) {
         {canEdit && <Button onClick={() => setEnding(true)}>{endActionLabel(lease)}</Button>}
         {canEdit && (
           <Button icon={editIcon} onClick={() => setEditing(true)}>
-            Edit
+            Edit lease
           </Button>
         )}
         {chargeButton}
@@ -341,7 +341,7 @@ function LeaseDetail({ lease }: { lease: Lease }) {
       <>
         {canDeleteLease(lease, documents.data?.length) && (
           <Button variant="ghost" onClick={() => setDeleting(true)}>
-            Delete
+            Delete lease
           </Button>
         )}
         <Button icon={editIcon} onClick={() => setEditing(true)}>

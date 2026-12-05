@@ -21,7 +21,7 @@ export function reentryNote(number: string, originalNotes: string | null | undef
   return both.length <= MAX_NOTES ? both : base;
 }
 
-/** Record Payment prefill (CurrencyInput takes a number). */
+/** Record payment prefill (CurrencyInput takes a number). */
 export interface PaymentPrefill {
   amount: number;
   /** Never DEPOSIT: a deposit payment is changed through the settlement, never re-entered. */
@@ -40,7 +40,7 @@ export interface ChargePrefill {
   periodMonth: string | null;
 }
 
-/** A voided payment row (or void response) -> the Record Payment values, with the re-entry note. */
+/** A voided payment row (or void response) -> the Record payment values, with the re-entry note. */
 export function paymentPrefill(p: { number: string; amount: string; method: SelectablePaymentMethod; paymentDate: string; referenceNumber: string | null; notes: string | null }): PaymentPrefill {
   return {
     amount: centsToAmount(toCents(p.amount)),
@@ -53,7 +53,7 @@ export function paymentPrefill(p: { number: string; amount: string; method: Sele
 
 /**
  * A voided ledger row -> its prefill. RENT rows have no periodMonth in the ledger: the due date's month is used. Null for a broken
- * row and for a DEPOSIT payment (the API refuses DEPOSIT on Record Payment; the deposit settlement replaces it).
+ * row and for a DEPOSIT payment (the API refuses DEPOSIT on Record payment; the deposit settlement replaces it).
  */
 export function prefillFromEntry(e: LedgerEntry): { kind: "PAYMENT"; values: PaymentPrefill } | { kind: "CHARGE"; values: ChargePrefill } | null {
   if (e.kind === "PAYMENT") {
@@ -81,7 +81,7 @@ export function prefillFromEntry(e: LedgerEntry): { kind: "PAYMENT"; values: Pay
 const leasePath = (id: string) => `/leases/${encodeURIComponent(id)}`;
 
 /**
- * Undo from the void toast: re-creates the payment as it was (new PMT number). Same refresh as every money change. Like Record Payment it never
+ * Undo from the void toast: re-creates the payment as it was (new PMT number). Same refresh as every money change. Like Record payment it never
  * retries by itself, and an unclear reply (`unclearPayment`) reloads the ledger too.
  */
 export async function reenterPayment(qc: QueryClient, voided: Payment): Promise<Payment> {

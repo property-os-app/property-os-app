@@ -128,16 +128,16 @@ function VendorDetailView({ vendor: v }: { vendor: Vendor }) {
               <div className="flex flex-wrap items-center gap-2 max-md:[&>*]:h-11 max-md:[&>*]:min-w-[calc(50%-0.25rem)] max-md:[&>*]:flex-1 lg:shrink-0 lg:justify-end">
                 {maybeDeletable(v) && (
                   <Button variant="ghost" icon={<Trash2 size={16} strokeWidth={1.5} />} onClick={() => setDeleting(true)}>
-                    Delete
+                    Delete vendor
                   </Button>
                 )}
                 {v.archivedAt ? (
                   <Button icon={<ArchiveRestore size={16} strokeWidth={1.5} />} onClick={unarchive} disabled={archive.isPending} aria-busy={archive.isPending || undefined}>
-                    {archive.isPending ? "Unarchiving..." : "Unarchive"}
+                    {archive.isPending ? "Unarchiving..." : "Unarchive vendor"}
                   </Button>
                 ) : (
                   <Button icon={<Archive size={16} strokeWidth={1.5} />} onClick={() => setArchiving(true)}>
-                    Archive
+                    Archive vendor
                   </Button>
                 )}
                 <Button variant="primary" icon={<Pencil size={16} strokeWidth={1.5} />} onClick={() => setEditing(true)}>

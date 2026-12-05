@@ -231,7 +231,7 @@ export function statusDate(
 /** "{tenant}, Unit {n}, {property}". */
 export const rowLabel = (r: RentRollRow) => `${r.primaryTenant?.fullName ?? "No tenant"}, ${unitLabel(r.unit.unitNumber)}, ${r.unit.property.name}`;
 
-/** Record Payment choices from the month's rows (balance = the row's balance at month end). */
+/** Record payment choices from the month's rows (balance = the row's balance at month end). */
 export const paymentTargets = (rows: RentRollRow[]): PaymentTarget[] =>
   rows.map((r) => ({
     leaseId: r.leaseId,

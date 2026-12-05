@@ -19,7 +19,7 @@ const PROPERTY_TYPES = Object.keys(propertyTypeLabels) as [PropertyType, ...Prop
 const MAX_VALUE_CENTS = 999_999_999_999;
 const STATE_RE = /^[A-Z]{2}$/;
 const ZIP_RE = /^\d{5}(-\d{4})?$/;
-/** "Number of units" on create: the Add Unit chain opens this many times. */
+/** "Number of units" on create: the Add unit chain opens this many times. */
 const MAX_UNIT_COUNT = 200;
 
 const FIELDS = ["name", "street", "city", "state", "zip", "propertyType", "propertyValue", "acquisitionDate", "yearBuilt", "description", "managerIds"] as const;

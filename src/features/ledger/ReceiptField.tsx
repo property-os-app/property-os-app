@@ -20,7 +20,7 @@ export interface ReceiptFieldProps {
 }
 
 /**
- * "Attach receipt" of the Record Payment form: one optional file, then its type (the API's payment categories, Receipt by
+ * "Attach receipt" of the Record payment form: one optional file, then its type (the API's payment categories, Receipt by
  * default). The payment can be saved even when the types don't load: the API then uses Receipt.
  */
 export function ReceiptField({ value, onChange, errors, onErrors, disabled }: ReceiptFieldProps) {

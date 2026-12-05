@@ -31,6 +31,27 @@ export function actionLabel(kind: Exclude<TicketActionKind, "open">, t: Maintena
   }
 }
 
+/**
+ * The drawer footer's button text: verb + object, so the buttons in that row read the same way ("Edit ticket" next to
+ * "Assign vendor"). The ⋮ menu keeps `actionLabel`.
+ */
+export function buttonLabel(kind: Exclude<TicketActionKind, "open">, t: MaintenanceTicket): string {
+  switch (kind) {
+    case "edit":
+      return t.status === "RESOLVED" ? "Edit resolution" : "Edit ticket";
+    case "assign":
+      return t.vendor ? "Reassign vendor" : "Assign vendor";
+    case "resolve":
+      return "Resolve ticket";
+    case "reopen":
+      return "Reopen ticket";
+    case "unassign":
+      return "Unassign vendor";
+    default:
+      return actionLabel(kind, t);
+  }
+}
+
 const icons = {
   edit: <Pencil {...icon} />,
   assign: <UserPlus {...icon} />,

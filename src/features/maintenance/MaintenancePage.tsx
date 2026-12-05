@@ -56,7 +56,7 @@ const sortOptions: SortOption[] = [
  * /maintenance: KPIs (GET /maintenance-tickets/summary for the sidebar scope, year to date), filters in the URL (search,
  * Property = sidebar scope, Priority, Assignee incl. "Unassigned", "Open past SLA"; Table view also Status and Include
  * cancelled), and the Board (one request per column) or the Table (server-side paging). Buttons come from each ticket's
- * allowedActions; "Add Ticket" needs maintenance.manage.
+ * allowedActions; "Add ticket" needs maintenance.manage.
  */
 export function MaintenancePage() {
   const { me } = useAuth();
@@ -123,7 +123,7 @@ export function MaintenancePage() {
   const addButton = (variant: "primary" | "secondary") =>
     canManage ? (
       <Button variant={variant} icon={<Plus size={16} strokeWidth={1.5} />} onClick={() => setAdding(true)}>
-        Add Ticket
+        Add ticket
       </Button>
     ) : undefined;
 

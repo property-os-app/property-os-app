@@ -91,7 +91,7 @@ export function DepositSettlementLink({ onOpen }: { onOpen: () => void }) {
  * phones, not tappable, only the kebab acts), switched by a toggle kept in ?ledger= (`useLedgerParams`). A payment number on
  * a card opens All entries at that payment (highlighted).
  * A payment's paperclip opens its files (`PaymentFilesDrawer`), voided payments too.
- * Kebab: Void on live rows (`canVoid`), Re-enter on voided rows (opens Add charge / Record Payment prefilled, so the user checks before saving).
+ * Kebab: Void on live rows (`canVoid`), Re-enter on voided rows (opens Add charge / Record payment prefilled, so the user checks before saving).
  * A DEPOSIT payment reads "Deposit applied" with a "From deposit settlement" link and has neither (the settlement changes it).
  */
 export function LedgerView({ lease, canVoid, canCharge, canPay, onOpenDeposit }: LedgerViewProps) {

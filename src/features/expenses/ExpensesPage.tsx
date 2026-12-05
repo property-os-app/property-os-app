@@ -63,7 +63,7 @@ export function ExpensesPage() {
  * /expenses: KPIs (GET /expenses/summary for the period and property), filters, the paginated list (GET /expenses,
  * server-side search, filters, sort and paging, all in the URL) with a "Total, filtered" row, and "By category".
  * The Property filter is the sidebar scope, plus "Portfolio-wide only" for the Owner. Buttons come from allowedActions;
- * "Add Expense" needs expenses.record.
+ * "Add expense" needs expenses.record.
  */
 function ExpensesList() {
   const { me } = useAuth();
@@ -116,7 +116,7 @@ function ExpensesList() {
   const addButton = (variant: "primary" | "secondary") =>
     canRecord ? (
       <Button variant={variant} icon={<Plus size={16} strokeWidth={1.5} />} onClick={() => setAdding(true)}>
-        Add Expense
+        Add expense
       </Button>
     ) : undefined;
 

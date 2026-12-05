@@ -294,7 +294,7 @@ export function LeaseWizard({ lease, presetUnit, presetTenantId, startAt, onSave
         onOpenChange={(open) => !open && !busy && onClose()}
         confirmClose={confirmClose}
         size="lg"
-        title={lease ? `Edit lease ${lease.leaseNumber}` : "Add Lease"}
+        title={lease ? `Edit lease ${lease.leaseNumber}` : "Add lease"}
         description={`Step ${step + 1} of ${STEPS.length}`}
         footer={
           <>

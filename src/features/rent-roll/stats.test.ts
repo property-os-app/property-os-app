@@ -342,7 +342,7 @@ describe("months", () => {
   });
 });
 
-describe("paymentTargets (the Record Payment picker)", () => {
+describe("paymentTargets (the Record payment picker)", () => {
   const row = {
     leaseId: "l1",
     leaseNumber: "LSE-0012",

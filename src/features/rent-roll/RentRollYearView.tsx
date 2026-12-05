@@ -58,7 +58,7 @@ const FILTERED_TOTALS_NOTE = "Totals include all units in scope, not just the fi
 /**
  * /rent-roll?view=year&year=YYYY: the client's spreadsheet rent roll from GET /rent-roll/year. The shared RentRollHeader (same
  * layout as the Month view): By unit | By tenant (desktop), Month | Year switch, year picker (limited to `availableYears`), Export CSV (the whole year for the
- * scope), Record Payment; search, Property (the app-wide scope), Columns menu (saved per browser), then chips Ends soon / Unpaid months / Vacant (?q= and ?chips= in the URL), Full screen at the right end.
+ * scope), Record payment; search, Property (the app-wide scope), Columns menu (saved per browser), then chips Ends soon / Unpaid months / Vacant (?q= and ?chips= in the URL), Full screen at the right end.
  * A "By unit | By tenant" switch (?rows=lease; unit is the default and isn't written): one row per unit (its current tenant)
  * or one per lease (a unit that changed tenants shows twice, older first). Then the summary cards (YearSummary) and the
  * colour key. Desktop: YearTable, with a Full screen button (YearFullscreen: the same table over the whole window); phones: YearCards. A row opens its lease (back returns to this year); a vacant / reserved
@@ -128,7 +128,7 @@ export function RentRollYearView() {
 
   const columns = useColumnVisibility("rent-roll-year", YEAR_OPTIONAL_KEYS, []);
   const query = useRentRollYear(year, scope, rowsBy);
-  // Record Payment: the current month's leases and balances, the same request as the Month view (whatever year is shown).
+  // Record payment: the current month's leases and balances, the same request as the Month view (whatever year is shown).
   const currentMonth = useRentRoll(currentMonthUTC(), scope, { enabled: canPay });
   const targets = useMemo(() => paymentTargets(currentMonth.data?.rows ?? []), [currentMonth.data]);
   const [paying, setPaying] = useState(false);

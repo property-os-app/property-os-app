@@ -169,7 +169,7 @@ function PropertyDetail({ property }: { property: Property }) {
                 <div className="flex shrink-0 items-center gap-2 max-md:w-full">
                   {can(user, "property.edit") && (
                     <Button className="max-md:h-11 max-md:flex-1" icon={<Pencil size={16} strokeWidth={1.5} />} onClick={() => setEditing(true)}>
-                      Edit
+                      Edit property
                     </Button>
                   )}
                   {canAddUnit && (

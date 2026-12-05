@@ -108,7 +108,7 @@ export interface RecordPaymentModalProps {
 }
 
 /**
- * "Record Payment" modal, with an optional receipt sent in the same request. Nothing can be changed or closed while sending.
+ * "Record payment" modal, with an optional receipt sent in the same request. Nothing can be changed or closed while sending.
  * When the reply is lost or unclear the payment may have been saved: Save stays locked until the ledger has been reloaded,
  * and the form says whether the payment is in it. Mount it only while open.
  */
@@ -210,7 +210,7 @@ export function RecordPaymentModal({ targets, presetLeaseId, reentry, onOpenLedg
   // The form is locked while sending and after an unclear reply, until the ledger says the payment isn't there.
   const busy = isSubmitting || unclear?.state.status === "checking";
   const locked = busy || (unclear !== null && unclear.state.status !== "missing");
-  const saveLabel = reentry ? "Re-enter payment" : "Record Payment";
+  const saveLabel = reentry ? "Re-enter payment" : "Record payment";
   const sendButton = (label: string, variant: "primary" | "secondary" = "primary") => (
     <Button type="submit" form="payment-form" variant={variant} disabled={busy} aria-busy={busy || undefined}>
       {busy ? (unclear ? "Checking the ledger..." : "Recording...") : label}
@@ -229,7 +229,7 @@ export function RecordPaymentModal({ targets, presetLeaseId, reentry, onOpenLedg
       open
       onOpenChange={(open) => !open && onClose()}
       confirmClose={confirmClose}
-      title={reentry ? `Re-enter payment ${reentry.from}` : "Record Payment"}
+      title={reentry ? `Re-enter payment ${reentry.from}` : "Record payment"}
       footer={
         <>
           <Button onClick={requestClose} disabled={isSubmitting}>

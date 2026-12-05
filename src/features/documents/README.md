@@ -53,7 +53,7 @@ Files (PDF, images, Word, Excel, OpenDocument, CSV, text; max 20 MB) attached to
 
 ## DocumentUpload.tsx
 - `DocumentUpload({ target, defaultCategory, onUploaded, onCancel })`: drop zone + "Choose file" (one file), Category (that owner type's list from `useDocumentCategories`, API order, required; "Loading categories…" and disabled while loading; on error an InlineError with Retry and Upload disabled until it loads), Name (optional, file name as placeholder), "Uploading..." state, backend errors about the file (`isFileError`) under it, the others in an InlineError, toast "Uploaded {name}". `defaultCategory` preselects a category ("Upload signed lease": SIGNED_LEASE; reset to it after a save), `onUploaded` runs after a save, `onCancel` adds a Cancel button (in a modal). The file is checked first with `checkFile(DOCUMENT_RULE)`.
-- `PickedFile({ file, onRemove, disabled })`: the chosen file with its icon (by extension), its size and a Remove button (also used by the Add old lease and Record Payment forms).
+- `PickedFile({ file, onRemove, disabled })`: the chosen file with its icon (by extension), its size and a Remove button (also used by the Add old lease and Record payment forms).
 
 ## DocumentDeleteDialog.tsx
 - `DocumentDeleteDialog({ target, doc, onClose })`: ConfirmDialog "Delete {name}?"; errors show inside; toast "Deleted {name}".

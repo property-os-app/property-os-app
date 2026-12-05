@@ -1,4 +1,4 @@
-/** The Record Payment request, and what to do when its reply is lost. No API import, so it is unit-testable. */
+/** The Record payment request, and what to do when its reply is lost. No API import, so it is unit-testable. */
 import { toCents } from "@/lib/format";
 import { isFileError } from "@/features/documents/form";
 import type { DocumentCategoryOption } from "@/types/document";
@@ -7,7 +7,7 @@ import type { LedgerEntry, PaymentCreateBody, PaymentRecorded } from "@/types/le
 /** The category the API gives a file sent with a payment when none is named. */
 const DEFAULT_RECEIPT_CATEGORY = "RECEIPT";
 
-/** The receipt picked in the Record Payment form. `category` null: the default one. */
+/** The receipt picked in the Record payment form. `category` null: the default one. */
 export interface ReceiptValue {
   file: File | null;
   category: string | null;
