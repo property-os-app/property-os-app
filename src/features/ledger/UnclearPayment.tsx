@@ -12,7 +12,7 @@ const TEXT: Record<"checking" | "failed" | "missing", string> = {
   missing: "It isn't in the ledger right now.",
 };
 
-/** "We didn't get an answer ..." over the Record Payment form. */
+/** "We didn't get an answer ..." over the Record payment form. */
 export function UnclearPayment({ state }: { state: UnclearState }) {
   const text =
     state.status === "found"

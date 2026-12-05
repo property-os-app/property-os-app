@@ -16,6 +16,11 @@ const payment: LedgerEntry = {
   voided: true,
   voidReason: "Typo",
   documentCount: 0,
+  paymentId: null,
+  refundedAmount: "0.00",
+  netAmount: "50.00",
+  refundId: null,
+  refundNumber: null,
   runningBalance: "0.00",
 };
 

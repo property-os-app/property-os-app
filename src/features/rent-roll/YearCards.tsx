@@ -19,7 +19,7 @@ function totalsAmount(t: RentRollYearTotals) {
   return {
     label: "Paid",
     value: <Num title={formatCurrency(t.totalPaid)}>{formatCurrencyShort(t.totalPaid)}</Num>,
-    caption: `of ${formatCurrencyShort(t.totalCharged)}${late}`,
+    caption: `of ${formatCurrencyShort(t.totalCharged)}${late}${toCents(t.totalRefunded) > 0 ? ` · refunded ${formatCurrencyShort(t.totalRefunded)}` : ""}`,
   };
 }
 
@@ -81,7 +81,7 @@ export function YearCards({ data, groups, year, state, empty, error, note, onOpe
               badge={
                 reserved ? <Badge tone="neutral">Reserved</Badge> : r.renewalAlert ? <Badge tone={renewalAlertTone[r.renewalAlert]}>{renewalAlertLabels[r.renewalAlert]}</Badge> : undefined
               }
-              amount={{ label: `Paid ${year}`, value: <Num title={formatCurrency(r.totalPaid)}>{formatCurrencyShort(r.totalPaid)}</Num>, caption: `of ${formatCurrencyShort(r.totalCharged)}` }}
+              amount={{ label: `Paid ${year}`, value: <Num title={formatCurrency(r.totalPaid)}>{formatCurrencyShort(r.totalPaid)}</Num>, caption: `of ${formatCurrencyShort(r.totalCharged)}${toCents(r.totalRefunded) > 0 ? ` · refunded ${formatCurrencyShort(r.totalRefunded)}` : ""}` }}
               note={<MonthStrip row={r} year={year} />}
               onOpen={() => onOpen(r)}
               openLabel={r.lease ? `Open lease ${r.lease.leaseNumber}, ${names}` : `Open ${unitLabel(r.unit.unitNumber)}, ${names.toLowerCase()}`}

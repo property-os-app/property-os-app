@@ -170,6 +170,7 @@ export function Toaster({ position = "bottom-right" }: { position?: React.Compon
           description: "text-caption text-text-muted",
           actionButton: "ml-auto rounded-control px-3 h-8 text-small font-semibold text-text-secondary hover:bg-surface-3",
           error: "border-danger/40",
+          warning: "border-warning/40",
           success: "",
         },
       }}
@@ -189,4 +190,6 @@ export const toast = {
   error: (message: string, opts?: { description?: string; retry?: () => void }) =>
     sonnerToast.error(message, { description: opts?.description, duration: Infinity, action: opts?.retry ? { label: "Retry", onClick: opts.retry } : undefined }),
   info: (message: string, description?: string) => sonnerToast(message, { description }),
+  /** Saved, but something needs attention (e.g. "After this refund the tenant owes money."). Default duration. */
+  warning: (message: string, opts?: { description?: string }) => sonnerToast.warning(message, { description: opts?.description }),
 };

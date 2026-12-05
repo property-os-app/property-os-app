@@ -9,7 +9,7 @@ const cells = (status: RentRollYearCell["status"], paid: string, leaseIds: strin
   MONTHS.map((month) => ({ month, status, paid, charged: paid, rentPaid: paid, remaining: "0.00", balance: "0.00", leaseIds, leaseId: leaseIds[leaseIds.length - 1] ?? null }));
 
 function totals(paid: string, year: string, lateFees = "0.00"): RentRollYearTotals {
-  return { months: MONTHS.map((month) => ({ month, charged: paid, paid })), totalCharged: year, totalPaid: year, lateFees };
+  return { months: MONTHS.map((month) => ({ month, charged: paid, paid })), totalCharged: year, totalPaid: year, totalPaidGross: year, totalRefunded: "0.00", lateFees };
 }
 
 const leaseRow: RentRollYearUnitRow = {
@@ -36,6 +36,8 @@ const leaseRow: RentRollYearUnitRow = {
   months: cells("PAID", "2850.00", ["l1"]),
   totalCharged: "34200.00",
   totalPaid: "34200.00",
+  totalPaidGross: "34200.00",
+  totalRefunded: "0.00",
   lateFees: "75.00",
   vacantMonths: [],
   daysToLeaseEnd: 42,
@@ -57,6 +59,8 @@ const vacantRow: RentRollYearUnitRow = {
   months: MONTHS.map((month) => ({ month, status: month <= "2026-11" ? "VACANT" : "FUTURE", paid: "0.00", charged: "0.00", rentPaid: "0.00", remaining: "0.00", balance: "0.00", leaseIds: [], leaseId: null })),
   totalCharged: "0.00",
   totalPaid: "0.00",
+  totalPaidGross: "0.00",
+  totalRefunded: "0.00",
   lateFees: "0.00",
   vacantMonths: MONTHS.slice(0, 11),
   daysToLeaseEnd: null,

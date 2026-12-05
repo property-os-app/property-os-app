@@ -34,6 +34,9 @@ export interface Charge {
   voidReason: string | null;
   /** null = billed automatically by the system (API.md, Billing). */
   createdById: string | null;
+  /** The refund whose deduction this charge bills ("RFD-…"); null on other charges, and on a voided deduction charge whose refund was edited or deleted. */
+  refundId: string | null;
+  refundNumber: string | null;
   /** null = billed automatically: show "Auto-billed" (chargeAuthor). */
   createdBy: { id: string; name: string } | null;
   createdAt: string;
@@ -59,39 +62,145 @@ export interface Payment {
   voidReason: string | null;
   /** Its files (receipts...), kept when it is voided. */
   documentCount: number;
+  /** Money: the sum of its refunds ("0.00" without). */
+  refundedAmount: string;
+  /** Money: amount - refundedAmount, what counts in balances. */
+  netAmount: string;
+  refundCount: number;
   createdById: string;
   createdAt: string;
   updatedAt: string;
 }
 
+/** PATCH /leases/:id/payments/:paymentId body (OWNER only): every field optional. referenceNumber / notes: null clears. */
+export interface PaymentEditBody {
+  amount?: number;
+  method?: SelectablePaymentMethod;
+  paymentDate?: string;
+  referenceNumber?: string | null;
+  notes?: string | null;
+}
+
+/** One deduction of a refund: money kept back, billed as an OTHER charge "Refund deduction: {description} ({refundNumber})". */
+export interface RefundDeduction {
+  id: string;
+  description: string;
+  /** Money string. */
+  amount: string;
+  chargeId: string;
+  invoiceNumber: string;
+}
+
+/** RefundResponse: money paid back from one payment. Deductions don't count against the payment's cap: `amount` alone does. */
+export interface Refund {
+  id: string;
+  /** "RFD-YYYY-NNNN", never reused. */
+  refundNumber: string;
+  paymentId: string;
+  paymentNumber: string;
+  leaseId: string;
+  /** Money (fixed 2): what was paid back. */
+  amount: string;
+  /** "YYYY-MM-DD". */
+  refundedOn: string;
+  /** Never DEPOSIT. */
+  method: SelectablePaymentMethod;
+  reference: string | null;
+  notes: string | null;
+  /** Its proof documents. */
+  documentCount: number;
+  /** In the order sent. */
+  deductions: RefundDeduction[];
+  /** Sum of deductions ("0.00" without). */
+  deductionsTotal: string;
+  createdById: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/** The only refund warning: the lease owes money after the change (saved anyway). */
+export const BALANCE_OWED_AFTER_REFUND = "BALANCE_OWED_AFTER_REFUND";
+
+/** POST / PATCH refund answer: the refund plus `warnings`; POST also `document` (the proof file, or null). */
+export type RefundSaved = Refund & { warnings: string[]; document?: Document | null };
+
+/** POST refund body (JSON, or multipart `data` + `file`). PATCH: the same fields, all optional; reference / notes clear with null; deductions replace the list. */
+export interface RefundBody {
+  amount: number;
+  refundedOn: string;
+  method: SelectablePaymentMethod;
+  reference?: string | null;
+  notes?: string | null;
+  /** Max 20. */
+  deductions?: { description: string; amount: number }[];
+  /** Category of the file sent along (API default RECEIPT); only with a file. */
+  documentCategory?: string;
+}
+
+/** POST /leases/:id/charges/:chargeId/adjust body. Same permission as Void (money.void). */
+export interface ChargeAdjustBody {
+  amount: number;
+  reason: string;
+}
+
+/** POST /leases/:id/charges/:chargeId/adjust answer: the old charge (voided) and its replacement (new number). */
+export interface ChargeAdjusted {
+  voided: Charge;
+  replacement: Charge;
+}
+
 /** POST /leases/:id/payments answer only: the payment, and the document made from the sent file (null without one). */
 export type PaymentRecorded = Payment & { document: Document | null };
 
-export type LedgerEntryKind = "CHARGE" | "PAYMENT";
+export type LedgerEntryKind = "CHARGE" | "PAYMENT" | "REFUND";
 
-/** One ledger line: a charge (adds) or a payment (subtracts). Voided entries don't change runningBalance. */
+/** One refund as the ledger lists it (under its payment), oldest first. */
+export interface LedgerRefund {
+  refundId: string;
+  refundNumber: string;
+  /** refundedOn, "YYYY-MM-DD". */
+  date: string;
+  /** Money string. */
+  amount: string;
+  method: PaymentMethod;
+}
+
+/**
+ * One ledger line: a charge (adds), a payment (subtracts its gross amount) or a refund (adds back, on its own date).
+ * Voided entries don't change runningBalance. Same date: charges, then payments, then refunds.
+ */
 export interface LedgerEntry {
-  /** Charge id or payment id. */
+  /** Charge, payment or refund id. */
   id: string;
   kind: LedgerEntryKind;
-  /** invoiceNumber or paymentNumber. */
+  /** invoiceNumber, paymentNumber or refundNumber. */
   number: string;
   /** Charges only. */
   type: ChargeType | null;
   /** Charges only. */
   description: string | null;
-  /** dueDate (charge) or paymentDate (payment), "YYYY-MM-DD". */
+  /** dueDate (charge), paymentDate (payment) or refundedOn (refund), "YYYY-MM-DD". */
   date: string;
-  /** Money string (fixed 2), always positive. */
+  /** Money string (fixed 2), always positive. A payment's is gross (as received). */
   amount: string;
-  /** Payments only. */
+  /** Payments and refunds. */
   method: PaymentMethod | null;
+  /** A payment's reference, or a refund's `reference`. */
   referenceNumber: string | null;
   notes: string | null;
+  /** A refund's is its payment's (always false: a payment with refunds can't be voided). */
   voided: boolean;
   voidReason: string | null;
-  /** Payments: how many files they have. null on charges. */
+  /** Payments and refunds: how many files they have. null on charges. */
   documentCount: number | null;
+  /** Refunds: the refunded payment. null otherwise. */
+  paymentId: string | null;
+  /** Payments: their refunds and amount - refundedAmount. null otherwise. */
+  refundedAmount: string | null;
+  netAmount: string | null;
+  /** Charges: the deduction's refund ("RFD-…", as on the card). null on payments, refunds and other charges. */
+  refundId: string | null;
+  refundNumber: string | null;
   /** Money string, may be negative (credit). */
   runningBalance: string;
 }
@@ -106,8 +215,10 @@ export interface LedgerCardPayment {
   /** paymentDate, "YYYY-MM-DD". */
   date: string;
   method: PaymentMethod;
-  /** Money string: the part of the payment that went to this charge. */
+  /** Money string: the part of the payment (net of its refunds) that went to this charge. */
   appliedAmount: string;
+  /** The payment's refunds, to show under it. */
+  refunds: LedgerRefund[];
 }
 
 /** One charge as a card (calculated on every read, FIFO; nothing stored). paid + remaining = amount; both "0.00" when VOID. */
@@ -124,17 +235,25 @@ export interface LedgerCard {
   remaining: string;
   status: LedgerCardStatus;
   voidReason: string | null;
+  /** The refund whose deduction this charge bills ("RFD-…"); null on other charges, and on a voided deduction charge whose refund was edited or deleted. */
+  refundId: string | null;
+  refundNumber: string | null;
   /** [] when voided or unpaid. */
   payments: LedgerCardPayment[];
 }
 
-/** One payment and the charges it paid (oldest first). applied + unapplied = amount; [] and "0.00" when voided. */
+/** One payment and the charges it paid (oldest first). applied + unapplied = netAmount; [] and "0.00" when voided. */
 export interface LedgerPaymentAllocation {
   paymentId: string;
   paymentNumber: string;
   date: string;
   method: PaymentMethod;
+  /** As received (gross). */
   amount: string;
+  /** Its refunds, and amount - refundedAmount. */
+  refundedAmount: string;
+  netAmount: string;
+  refunds: LedgerRefund[];
   voided: boolean;
   applied: { chargeId: string; invoiceNumber: string; amount: string }[];
   /** What is left of it (credit). */
@@ -154,7 +273,13 @@ export interface LedgerResponse {
     /** The lease's rent (fixed 2), null on DRAFT. */
     monthlyRent: string | null;
     totalCharged: string;
+    /** Non-voided payments net of their refunds (= totalPaidNet). */
     totalPaid: string;
+    /** Non-voided payments as received. */
+    totalPaidGross: string;
+    totalRefunded: string;
+    /** totalPaidGross - totalRefunded. */
+    totalPaidNet: string;
     /** totalCharged - totalPaid; negative = credit. */
     balance: string;
     oldestUnpaidDueDate: string | null;

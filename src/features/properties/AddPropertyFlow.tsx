@@ -3,7 +3,7 @@ import { PropertyFormModal } from "@/features/properties/PropertyFormModal";
 import { UnitFormModal } from "@/features/units/UnitFormModal";
 
 /**
- * Add Property, then (when the form asked for a number of units) "Add unit 1 of N". `open()` starts it; render `modals`
+ * Add property, then (when the form asked for a number of units) "Add unit 1 of N". `open()` starts it; render `modals`
  * once on the page. The state lives in the page, so the chain keeps going when the page switches from its
  * "no properties" state to the normal view after the first property is saved.
  */

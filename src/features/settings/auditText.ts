@@ -1,4 +1,7 @@
-/** Readable audit log entries (GET /audit-log): action names, "from → to" lines and the deleted expense's summary (unit-tested). */
+/**
+ * Readable audit log entries (GET /audit-log): action names, "from → to" lines (expense, payment and refund edits, an adjusted
+ * charge) and the summary of a deleted expense, payment or refund and of a recorded refund (unit-tested).
+ */
 import { formatCurrency, formatDate } from "@/lib/format";
 import { paymentMethodLabel, readableValue } from "@/lib/labels";
 import type { AuditChange, AuditLogEntry, ExpenseDeletedDetails, ExpenseUpdatedDetails } from "@/types/auditLog";
@@ -13,9 +16,11 @@ export interface AuditLookup {
   vendor?: (id: string) => string | undefined;
 }
 
-/** expense.updated's field names, in the order they are shown. */
+/** Field names of expense.updated, payment.updated and refund.updated, in the order they are shown. */
 export const AUDIT_FIELD_LABELS: Record<string, string> = {
   date: "Date",
+  paymentDate: "Payment date",
+  refundedOn: "Refund date",
   description: "Description",
   amount: "Amount",
   hours: "Hours",
@@ -28,17 +33,29 @@ export const AUDIT_FIELD_LABELS: Record<string, string> = {
   vendorId: "Vendor",
   paidOn: "Paid on",
   paymentMethod: "Payment method",
+  method: "Method",
   reference: "Reference",
+  referenceNumber: "Reference",
   notes: "Notes",
+};
+
+/** Names of the actions, readable on their own (the log mixes record types). Expense edits keep "Edited" / "Deleted". */
+const ACTION_LABELS: Record<string, string> = {
+  "expense.updated": "Edited",
+  "expense.deleted": "Deleted",
+  "payment.updated": "Payment edited",
+  "payment.deleted": "Payment deleted",
+  "refund.created": "Refund recorded",
+  "refund.updated": "Refund edited",
+  "refund.deleted": "Refund deleted",
+  "charge.adjusted": "Charge adjusted",
 };
 
 const FIELD_ORDER = Object.keys(AUDIT_FIELD_LABELS);
 
 /** "Edited", "Deleted"; other actions as readable text ("expense.approved" → "Expense approved"). */
 export function auditActionLabel(action: string): string {
-  if (action === "expense.updated") return "Edited";
-  if (action === "expense.deleted") return "Deleted";
-  return readableValue(action.replace(/\./g, "_"));
+  return ACTION_LABELS[action] ?? readableValue(action.replace(/\./g, "_"));
 }
 
 /** The text of one value: money, dates and hours formatted; ids and keys named when the lookup knows them; null = "–". */
@@ -50,10 +67,13 @@ export function auditValueText(field: string, value: string | null, lookup: Audi
       return formatCurrency(value);
     case "date":
     case "paidOn":
+    case "paymentDate":
+    case "refundedOn":
       return formatDate(value);
     case "hours":
       return `${value} h`;
     case "paymentMethod":
+    case "method":
       return paymentMethodLabel(value);
     case "category":
       return lookup.category?.(value) ?? value;
@@ -93,17 +113,41 @@ export function isDeletedDetails(details: unknown): details is ExpenseDeletedDet
   return isObject(details) && isObject(details.expense) && Array.isArray(details.documents);
 }
 
-/** expense.updated → one line per changed field, in form order (unknown fields last): "Amount: $52.50 → $45.00". */
-export function auditChangeLines(entry: Pick<AuditLogEntry, "details">, lookup: AuditLookup = {}): AuditChangeLine[] {
-  if (!isUpdatedDetails(entry.details)) return [];
-  const changes = entry.details.changes;
+/**
+ * expense.updated, payment.updated, refund.updated → one line per changed field, in form order (unknown fields last):
+ * "Amount: $52.50 → $45.00"; a refund's changed deductions as one more line ("Cleaning $100.00" → "None").
+ * charge.adjusted → Amount, Invoice (old → new number) and Reason.
+ */
+export function auditChangeLines(entry: Pick<AuditLogEntry, "details"> & { action?: string }, lookup: AuditLookup = {}): AuditChangeLine[] {
+  const d = entry.details;
+  if (entry.action === "charge.adjusted" && isObject(d)) {
+    return [
+      { field: "amount", label: "Amount", from: auditValueText("amount", str(d.from)), to: auditValueText("amount", str(d.to)) },
+      { field: "invoice", label: "Invoice", from: str(d.oldInvoiceNumber) ?? "–", to: str(d.newInvoiceNumber) ?? "–" },
+      ...(typeof d.reason === "string" && d.reason ? [{ field: "reason", label: "Reason", from: "", to: d.reason }] : []),
+    ];
+  }
+  if (!isUpdatedDetails(d)) return [];
+  const changes = d.changes;
   const fields = Object.keys(changes).sort((a, b) => rank(a) - rank(b));
-  return fields
+  const lines = fields
     .filter((f) => isChange(changes[f]))
     .map((field) => {
       const c = changes[field] as AuditChange;
       return { field, label: AUDIT_FIELD_LABELS[field] ?? readableValue(field), from: auditValueText(field, str(c.from), lookup), to: auditValueText(field, str(c.to), lookup) };
     });
+  const ded = (d as { deductions?: unknown }).deductions;
+  if (isObject(ded) && "from" in ded && "to" in ded) lines.push({ field: "deductions", label: "Deductions", from: deductionsText(ded.from), to: deductionsText(ded.to) });
+  return lines;
+}
+
+/** A refund's deductions as text: "Cleaning $100.00, Keys $50.00", or "None". */
+export function deductionsText(list: unknown): string {
+  if (!Array.isArray(list) || list.length === 0) return "None";
+  return list
+    .filter(isObject)
+    .map((x) => [str(x.description), x.amount !== undefined ? formatCurrency(str(x.amount)) : null].filter(Boolean).join(" "))
+    .join(", ");
 }
 
 const rank = (field: string) => {
@@ -120,8 +164,33 @@ export function deletedSummary(entry: Pick<AuditLogEntry, "details">): { text: s
   return { text: parts.filter(Boolean).join(" · "), documents: entry.details.documents.map((d) => d.name || d.fileName) };
 }
 
-/** The record's number from the details ("EXP-2026-0042"), or null. */
+/**
+ * payment.deleted → "$125.00 · Cash · Nov 3, 2026" and its document names; refund.deleted → the same for the refund, with
+ * "kept: Cleaning $100.00" and its documents; refund.created → the refund line (no documents: null). null for other entries.
+ */
+export function moneyRecordSummary(entry: Pick<AuditLogEntry, "action" | "details">): { text: string; documents: string[] | null } | null {
+  const d = entry.details;
+  if (!isObject(d)) return null;
+  const docs = Array.isArray(d.documents) ? d.documents.filter(isObject).map((x) => str(x.name) || str(x.fileName) || "") : null;
+  if (entry.action === "payment.deleted" && isObject(d.payment)) {
+    const p = d.payment;
+    return { text: [formatCurrency(str(p.amount)), p.method ? paymentMethodLabel(String(p.method)) : null, p.paymentDate ? formatDate(str(p.paymentDate)) : null].filter(Boolean).join(" · "), documents: docs ?? [] };
+  }
+  if ((entry.action === "refund.deleted" || entry.action === "refund.created") && isObject(d.refund)) {
+    const r = d.refund;
+    const kept = Array.isArray(r.deductions) && r.deductions.length > 0 ? `kept: ${deductionsText(r.deductions)}` : null;
+    const text = [formatCurrency(str(r.amount)), r.method ? paymentMethodLabel(String(r.method)) : null, r.refundedOn ? formatDate(str(r.refundedOn)) : null, r.paymentNumber ? `for ${str(r.paymentNumber)}` : null, kept]
+      .filter(Boolean)
+      .join(" · ");
+    return { text, documents: entry.action === "refund.deleted" ? (docs ?? []) : null };
+  }
+  return null;
+}
+
+/** The record's number from the details ("EXP-2026-0042", "PMT-…", "RFD-…", an adjusted charge's old "INV-…"), or null. */
 export function auditRecordNumber(entry: Pick<AuditLogEntry, "details">): string | null {
   const d = entry.details;
-  return isObject(d) && typeof d.expenseNumber === "string" ? d.expenseNumber : null;
+  if (!isObject(d)) return null;
+  for (const key of ["expenseNumber", "refundNumber", "paymentNumber", "oldInvoiceNumber"]) if (typeof d[key] === "string") return d[key];
+  return null;
 }

@@ -3,8 +3,23 @@ import { ApiError, apiFetch, OFFLINE_MESSAGE } from "@/lib/api";
 import { documentKeys } from "@/features/documents/keys";
 import { isPaymentAnswer, isUnclearReply, paymentRequest } from "@/features/ledger/paymentForm";
 import { leaseKeys, rentRollPrefix } from "@/features/leases/keys";
+import { settingsKeys } from "@/features/settings/keys";
 import { tenantKeys } from "@/features/tenants/keys";
-import type { Charge, ChargeCreateBody, LedgerResponse, Payment, PaymentCreateBody, PaymentRecorded, VoidBody } from "@/types/ledger";
+import type {
+  Charge,
+  ChargeAdjustBody,
+  ChargeAdjusted,
+  ChargeCreateBody,
+  LedgerResponse,
+  Payment,
+  PaymentCreateBody,
+  PaymentEditBody,
+  PaymentRecorded,
+  Refund,
+  RefundBody,
+  RefundSaved,
+  VoidBody,
+} from "@/types/ledger";
 
 const leasePath = (id: string) => `/leases/${encodeURIComponent(id)}`;
 
@@ -16,6 +31,17 @@ export function refreshAfterMoneyChange(qc: QueryClient) {
   void qc.invalidateQueries({ queryKey: rentRollPrefix });
   void qc.invalidateQueries({ queryKey: leaseKeys.all });
   void qc.invalidateQueries({ queryKey: tenantKeys.all });
+}
+
+/**
+ * After an audited money change (payment edit / delete, refunds, adjust): everything `refreshAfterMoneyChange` reloads (ledger
+ * list and By month, lease header and balance, tenants, rent roll month and year), plus payment and refund documents (a
+ * deleted payment takes its files along) and the audit log.
+ */
+export function refreshAfterAuditedMoneyChange(qc: QueryClient) {
+  refreshAfterMoneyChange(qc);
+  void qc.invalidateQueries({ queryKey: documentKeys.all, predicate: (q) => q.queryKey[1] !== documentKeys.categories[1] });
+  void qc.invalidateQueries({ queryKey: settingsKeys.auditLog });
 }
 
 /** GET /leases/:id/ledger: entries oldest first, voided ones included, plus the summary. Works for any lease status. */
@@ -86,5 +112,89 @@ export function useVoidPayment() {
     mutationFn: ({ leaseId, paymentId, body }: { leaseId: string; paymentId: string; body: VoidBody }) =>
       apiFetch<Payment>(`${leasePath(leaseId)}/payments/${encodeURIComponent(paymentId)}/void`, { method: "POST", body }),
     onSuccess: () => refreshAfterMoneyChange(qc),
+  });
+}
+
+const paymentPath = (leaseId: string, paymentId: string) => `${leasePath(leaseId)}/payments/${encodeURIComponent(paymentId)}`;
+const refundsPath = (leaseId: string, paymentId: string) => `${paymentPath(leaseId, paymentId)}/refunds`;
+
+/** A 409 on an audited money change means the screen is out of date (someone else changed it): reload the money views. */
+function refreshOnConflict(qc: QueryClient) {
+  return (err: unknown) => {
+    if (err instanceof ApiError && err.status === 409) refreshAfterMoneyChange(qc);
+  };
+}
+
+/** PATCH /leases/:id/payments/:paymentId (OWNER only). 409: DEPOSIT, voided, amount below what is refunded, date after a refund. */
+export function useEditPayment() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ leaseId, paymentId, body }: { leaseId: string; paymentId: string; body: PaymentEditBody }) =>
+      apiFetch<Payment>(paymentPath(leaseId, paymentId), { method: "PATCH", body }),
+    onSuccess: () => refreshAfterAuditedMoneyChange(qc),
+    onError: refreshOnConflict(qc),
+  });
+}
+
+/** DELETE /leases/:id/payments/:paymentId (OWNER only), with its documents. 409: DEPOSIT, has refunds. */
+export function useDeletePayment() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ leaseId, paymentId }: { leaseId: string; paymentId: string }) => apiFetch<Payment>(paymentPath(leaseId, paymentId), { method: "DELETE" }),
+    onSuccess: () => refreshAfterAuditedMoneyChange(qc),
+    onError: refreshOnConflict(qc),
+  });
+}
+
+/** GET /leases/:id/payments/:paymentId/refunds: by refundedOn, with deductions, reference and notes (the ledger has neither). */
+export function useRefunds(leaseId: string, paymentId: string, options: { enabled?: boolean } = {}) {
+  return useQuery({
+    queryKey: leaseKeys.refunds(leaseId, paymentId),
+    queryFn: ({ signal }) => apiFetch<Refund[]>(refundsPath(leaseId, paymentId), { signal }),
+    enabled: options.enabled,
+  });
+}
+
+/** POST .../refunds (OWNER only): JSON, or multipart with the proof file. Answer has `warnings` and `document`. */
+export function useCreateRefund() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ leaseId, paymentId, body, file = null, category = "" }: { leaseId: string; paymentId: string; body: RefundBody; file?: File | null; category?: string }) =>
+      apiFetch<RefundSaved>(refundsPath(leaseId, paymentId), { method: "POST", retry: false, ...paymentRequest(body, file, category) }),
+    onSuccess: () => refreshAfterAuditedMoneyChange(qc),
+    onError: refreshOnConflict(qc),
+  });
+}
+
+/** PATCH .../refunds/:refundId (OWNER only). `deductions` replaces the whole list. Answer has `warnings`. */
+export function useEditRefund() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ leaseId, paymentId, refundId, body }: { leaseId: string; paymentId: string; refundId: string; body: Partial<RefundBody> }) =>
+      apiFetch<RefundSaved>(`${refundsPath(leaseId, paymentId)}/${encodeURIComponent(refundId)}`, { method: "PATCH", body }),
+    onSuccess: () => refreshAfterAuditedMoneyChange(qc),
+    onError: refreshOnConflict(qc),
+  });
+}
+
+/** DELETE .../refunds/:refundId (OWNER only): the refund, its documents, and voids its deduction charges. */
+export function useDeleteRefund() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ leaseId, paymentId, refundId }: { leaseId: string; paymentId: string; refundId: string }) =>
+      apiFetch<Refund>(`${refundsPath(leaseId, paymentId)}/${encodeURIComponent(refundId)}`, { method: "DELETE" }),
+    onSuccess: () => refreshAfterAuditedMoneyChange(qc),
+    onError: refreshOnConflict(qc),
+  });
+}
+
+/** POST /leases/:id/charges/:chargeId/adjust (OWNER, or a manager with money.void): voids it and creates the replacement in one step. */
+export function useAdjustCharge() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ leaseId, chargeId, body }: { leaseId: string; chargeId: string; body: ChargeAdjustBody }) =>
+      apiFetch<ChargeAdjusted>(`${leasePath(leaseId)}/charges/${encodeURIComponent(chargeId)}/adjust`, { method: "POST", retry: false, body }),
+    onSuccess: () => refreshAfterAuditedMoneyChange(qc),
+    onError: refreshOnConflict(qc),
   });
 }

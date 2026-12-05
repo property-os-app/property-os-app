@@ -14,13 +14,13 @@ import { labelOptions, paymentMethodLabels, referenceHint, unitLabel } from "@/l
 import { categoryOptions } from "@/features/documents/categories";
 import { useDocumentCategories } from "@/features/documents/hooks";
 import type { LeasePageState } from "@/features/leases/LeasePage";
-import { ledgerQuery, unclearPayment, useRecordPayment } from "@/features/ledger/hooks";
-import { findPayment, receiptCategory, receiptErrorField, type ReceiptValue } from "@/features/ledger/paymentForm";
+import { ledgerQuery, unclearPayment, useEditPayment, useRecordPayment } from "@/features/ledger/hooks";
+import { findPayment, paymentEditBody, paymentEditErrors, receiptCategory, receiptErrorField, type ReceiptValue } from "@/features/ledger/paymentForm";
 import { ReceiptField, type ReceiptErrors } from "@/features/ledger/ReceiptField";
 import { UnclearPayment, type UnclearState } from "@/features/ledger/UnclearPayment";
 import { balanceText } from "@/features/ledger/balance";
 import type { PaymentPrefill } from "@/features/ledger/reenter";
-import type { PaymentCreateBody, SelectablePaymentMethod } from "@/types/ledger";
+import type { LedgerEntry, LedgerRefund, PaymentCreateBody, SelectablePaymentMethod } from "@/types/ledger";
 
 const METHODS = Object.keys(paymentMethodLabels) as [SelectablePaymentMethod, ...SelectablePaymentMethod[]];
 const FIELDS = ["amount", "method", "paymentDate", "referenceNumber", "notes"] as const;
@@ -95,6 +95,18 @@ function paymentBody(v: FormOutput): PaymentCreateBody {
   };
 }
 
+/** Edit mode's starting values: the payment as the ledger has it (DEPOSIT never gets here). */
+function editDefaults(leaseId: string, p: LedgerEntry): FormInput {
+  return {
+    leaseId,
+    amount: centsToAmount(toCents(p.amount)),
+    paymentDate: p.date,
+    method: (METHODS as string[]).includes(p.method ?? "") ? (p.method as SelectablePaymentMethod) : "ACH",
+    referenceNumber: p.referenceNumber ?? "",
+    notes: p.notes ?? "",
+  };
+}
+
 export interface RecordPaymentModalProps {
   /** Leases to choose from (Rent Roll: the month's rows). */
   targets: PaymentTarget[];
@@ -102,18 +114,24 @@ export interface RecordPaymentModalProps {
   presetLeaseId?: string;
   /** Re-enter a voided payment (needs `presetLeaseId`): its values, with the re-entry note, and its number for the title and toast. */
   reentry?: { from: string; values: PaymentPrefill };
+  /**
+   * Edit a payment (OWNER only, needs `presetLeaseId`): the same fields prefilled, no receipt (files stay in its Files drawer),
+   * PATCH with only the changed fields. `refunds`: its refunds, for the amount and date checks.
+   */
+  edit?: { payment: LedgerEntry; refunds: LedgerRefund[] };
   /** Shows the lease's ledger after an unclear reply (the modal closes first). Default: goes to the lease page. */
   onOpenLedger?: () => void;
   onClose: () => void;
 }
 
 /**
- * "Record Payment" modal, with an optional receipt sent in the same request. Nothing can be changed or closed while sending.
+ * "Record payment" modal, with an optional receipt sent in the same request. Nothing can be changed or closed while sending.
  * When the reply is lost or unclear the payment may have been saved: Save stays locked until the ledger has been reloaded,
  * and the form says whether the payment is in it. Mount it only while open.
  */
-export function RecordPaymentModal({ targets, presetLeaseId, reentry, onOpenLedger, onClose }: RecordPaymentModalProps) {
+export function RecordPaymentModal({ targets, presetLeaseId, reentry, edit, onOpenLedger, onClose }: RecordPaymentModalProps) {
   const record = useRecordPayment();
+  const editPayment = useEditPayment();
   const qc = useQueryClient();
   const navigate = useNavigate();
   const [receipt, setReceipt] = useState<ReceiptValue>({ file: null, category: null });
@@ -123,6 +141,7 @@ export function RecordPaymentModal({ targets, presetLeaseId, reentry, onOpenLedg
   const [unclear, setUnclear] = useState<{ leaseId: string; body: PaymentCreateBody; known: ReadonlySet<string>; state: UnclearState } | null>(null);
   const [formErrors, setFormErrors] = useState<string[]>([]);
   const preset = presetLeaseId ? targets.find((t) => t.leaseId === presetLeaseId) : undefined;
+  const [editStart] = useState(() => (edit && presetLeaseId ? editDefaults(presetLeaseId, edit.payment) : null));
 
   const {
     register,
@@ -133,7 +152,9 @@ export function RecordPaymentModal({ targets, presetLeaseId, reentry, onOpenLedg
     formState: { errors, isDirty, isSubmitting },
   } = useForm<FormInput, unknown, FormOutput>({
     resolver: zodResolver(schema),
-    defaultValues: reentry
+    defaultValues: editStart
+      ? editStart
+      : reentry
       ? { leaseId: presetLeaseId ?? "", ...reentry.values }
       : {
           leaseId: presetLeaseId ?? "",
@@ -159,6 +180,22 @@ export function RecordPaymentModal({ targets, presetLeaseId, reentry, onOpenLedg
 
   const onSubmit = handleSubmit(async (v) => {
     setFormErrors([]);
+    if (edit && editStart) {
+      const own = paymentEditErrors(v, edit.payment, edit.refunds);
+      if (own.amount) setError("amount", { message: own.amount });
+      if (own.paymentDate) setError("paymentDate", { message: own.paymentDate });
+      if (own.amount || own.paymentDate) return;
+      const body = paymentEditBody(editStart, v);
+      try {
+        // Nothing changed: nothing to send (the API would write no audit entry either).
+        if (Object.keys(body).length > 0) await editPayment.mutateAsync({ leaseId: v.leaseId, paymentId: edit.payment.id, body });
+        toast.success(`Payment ${edit.payment.number} updated`);
+        onClose();
+      } catch (err) {
+        setFormErrors(applyServerError(setError, err, FIELDS));
+      }
+      return;
+    }
     setReceiptErrors({});
     setUnclear(null);
     const body = paymentBody(v);
@@ -210,10 +247,10 @@ export function RecordPaymentModal({ targets, presetLeaseId, reentry, onOpenLedg
   // The form is locked while sending and after an unclear reply, until the ledger says the payment isn't there.
   const busy = isSubmitting || unclear?.state.status === "checking";
   const locked = busy || (unclear !== null && unclear.state.status !== "missing");
-  const saveLabel = reentry ? "Re-enter payment" : "Record Payment";
+  const saveLabel = edit ? "Save changes" : reentry ? "Re-enter payment" : "Record payment";
   const sendButton = (label: string, variant: "primary" | "secondary" = "primary") => (
     <Button type="submit" form="payment-form" variant={variant} disabled={busy} aria-busy={busy || undefined}>
-      {busy ? (unclear ? "Checking the ledger..." : "Recording...") : label}
+      {busy ? (unclear ? "Checking the ledger..." : edit ? "Saving..." : "Recording...") : label}
     </Button>
   );
   const openLedgerButton = (variant: "primary" | "secondary") => (
@@ -229,7 +266,7 @@ export function RecordPaymentModal({ targets, presetLeaseId, reentry, onOpenLedg
       open
       onOpenChange={(open) => !open && onClose()}
       confirmClose={confirmClose}
-      title={reentry ? `Re-enter payment ${reentry.from}` : "Record Payment"}
+      title={edit ? `Edit payment ${edit.payment.number}` : reentry ? `Re-enter payment ${reentry.from}` : "Record payment"}
       footer={
         <>
           <Button onClick={requestClose} disabled={isSubmitting}>
@@ -296,11 +333,15 @@ export function RecordPaymentModal({ targets, presetLeaseId, reentry, onOpenLedg
               required
               error={errors.amount?.message}
               help={
-                <>
-                  {target && <span className="block">{amountNote(target.balance, amount)}</span>}
-                  {/* Not blocking: a deposit recorded here would pay rent (FIFO); deposits get their own step later. */}
-                  <span className="block">Don't record security deposits here: they would pay rent.</span>
-                </>
+                edit ? (
+                  toCents(edit.payment.refundedAmount) > 0 ? `Refunded ${formatCurrency(edit.payment.refundedAmount)}: the amount can't be less.` : undefined
+                ) : (
+                  <>
+                    {target && <span className="block">{amountNote(target.balance, amount)}</span>}
+                    {/* Not blocking: a deposit recorded here would pay rent (FIFO); deposits get their own step later. */}
+                    <span className="block">Don't record security deposits here: they would pay rent.</span>
+                  </>
+                )
               }
             >
               <Controller
@@ -328,7 +369,7 @@ export function RecordPaymentModal({ targets, presetLeaseId, reentry, onOpenLedg
           <FormField label="Notes" htmlFor="pay-notes" error={errors.notes?.message}>
             <Textarea id="pay-notes" maxLength={MAX_NOTES} {...register("notes")} />
           </FormField>
-          <ReceiptField value={receipt} onChange={setReceipt} errors={receiptErrors} onErrors={setReceiptErrors} disabled={locked} />
+          {!edit && <ReceiptField value={receipt} onChange={setReceipt} errors={receiptErrors} onErrors={setReceiptErrors} disabled={locked} />}
         </fieldset>
       </form>
     </Modal>

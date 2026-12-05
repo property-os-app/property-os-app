@@ -11,7 +11,7 @@ import { formatCurrency } from "@/lib/format";
 import { linkFocus } from "@/features/shared/linkClass";
 import { RatingStars } from "@/features/shared/Rating";
 import { useTicket } from "@/features/maintenance/hooks";
-import { actionLabel, allowedKinds, ticketMenuItems, type OnTicketAction } from "@/features/maintenance/ticketMenu";
+import { allowedKinds, buttonLabel, ticketMenuItems, type OnTicketAction } from "@/features/maintenance/ticketMenu";
 import { PriorityBadge, TicketExpenseBadge, TicketStatusBadges } from "@/features/maintenance/TicketParts";
 import { locationLabel, slaText, ticketNo, timestampText } from "@/features/maintenance/ticketText";
 import { useTradeLabel } from "@/features/vendors/hooks";
@@ -193,12 +193,12 @@ function Footer({ ticket: t, onAction }: { ticket: MaintenanceTicket; onAction: 
       {menu.length > 0 && <KebabMenu label="More actions" items={ticketMenuItems(t, onAction, menu)} />}
       {buttons.map((k) => (
         <Button key={k} onClick={() => onAction(k, t)}>
-          {actionLabel(k, t)}
+          {buttonLabel(k, t)}
         </Button>
       ))}
       {primary && (
         <Button variant="primary" onClick={() => onAction(primary, t)}>
-          {actionLabel(primary, t)}
+          {buttonLabel(primary, t)}
         </Button>
       )}
     </>

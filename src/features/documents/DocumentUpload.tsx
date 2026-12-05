@@ -181,7 +181,7 @@ export function DocumentUpload({
           </Button>
         )}
         <Button type="submit" disabled={busy || !categoriesReady} aria-busy={busy || undefined} className={onCancel ? "max-md:h-11 max-md:flex-1" : "max-md:h-11 max-md:w-full"}>
-          {busy ? "Uploading..." : target.owner === "payments" ? "Add file" : "Upload"}
+          {busy ? "Uploading..." : target.owner === "payments" || target.owner === "refunds" ? "Add file" : "Upload"}
         </Button>
       </div>
     </form>

@@ -150,7 +150,7 @@ function TenantDetailView({ tenant }: { tenant: TenantDetail }) {
               <div className="flex flex-wrap items-center gap-2 max-md:[&>*]:h-11 max-md:[&>*]:min-w-[calc(50%-0.25rem)] max-md:[&>*]:flex-1 lg:shrink-0 lg:justify-end">
                 {canDelete && (
                   <Button variant="ghost" icon={<Trash2 size={16} strokeWidth={1.5} />} onClick={() => setDeleting(true)}>
-                    Delete
+                    Delete tenant
                   </Button>
                 )}
                 {endLease && active && (

@@ -14,6 +14,8 @@ const card = (over: Partial<LedgerCard>): LedgerCard => ({
   remaining: "600.00",
   status: "UNPAID",
   voidReason: null,
+  refundId: null,
+  refundNumber: null,
   payments: [],
   ...over,
 });
@@ -24,6 +26,9 @@ const alloc = (over: Partial<LedgerPaymentAllocation>): LedgerPaymentAllocation 
   date: "2026-11-03",
   method: "CHECK",
   amount: "1200.00",
+  refundedAmount: "0.00",
+  netAmount: "1200.00",
+  refunds: [],
   voided: false,
   applied: [],
   unapplied: "0.00",

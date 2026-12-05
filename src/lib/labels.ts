@@ -118,6 +118,7 @@ export const rentStatusLabels: Record<RentRollStatus, string> = statusLabel.rent
 export const ledgerKindLabels: Record<LedgerEntryKind, string> = {
   CHARGE: "Charge",
   PAYMENT: "Payment",
+  REFUND: "Refund",
 };
 
 export const expenseStatusLabels: Record<ExpenseStatus, string> = statusLabel.approval;

@@ -7,6 +7,7 @@ import {
   collectionBreakdown,
   collectionNote,
   depositAppliedNote,
+  refundedText,
   depositsHeldNote,
   isFutureMonth,
   isPastMonth,
@@ -86,6 +87,8 @@ function makeRow(over: Partial<RentRollRow> = {}): RentRollRow {
     openingBalance: "0.00",
     charged: "1000.00",
     paid: "0.00",
+    paidGross: "0.00",
+    refunded: "0.00",
     rentPaid: "0.00",
     remaining: "1000.00",
     balance: "1000.00",
@@ -342,7 +345,7 @@ describe("months", () => {
   });
 });
 
-describe("paymentTargets (the Record Payment picker)", () => {
+describe("paymentTargets (the Record payment picker)", () => {
   const row = {
     leaseId: "l1",
     leaseNumber: "LSE-0012",
@@ -455,5 +458,13 @@ describe("rowBalanceTone (shared balance colours)", () => {
     expect(rowBalanceTone(makeRow({ balance: "1000.00", status: "UNPAID", oldestUnpaidDueDate: "2026-12-01" }))).toBe("warning");
     expect(rowBalanceTone(makeRow({ balance: "400.00", status: "PARTIAL" }))).toBe("warning");
     expect(rowBalanceTone(makeRow({ balance: "1000.00", status: "OVERDUE", oldestUnpaidDueDate: "2026-10-01" }))).toBe("danger");
+  });
+});
+
+describe("refundedText", () => {
+  it("'Refunded $X' only when refunds made the paid figure lower", () => {
+    expect(refundedText("900.00")).toBe("Refunded $900.00");
+    expect(refundedText("0.00")).toBeNull();
+    expect(refundedText(undefined)).toBeNull();
   });
 });

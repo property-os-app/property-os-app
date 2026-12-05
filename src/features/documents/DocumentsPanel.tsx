@@ -46,7 +46,8 @@ export function DocumentsPanel({ target, leaseState, onOpenLedger, emptyText = "
   const { me } = useAuth();
   const docs = useDocuments(target);
   const canManage = canManageDocuments(me!, target.owner);
-  const ofPayment = target.owner === "payments";
+  // A payment's or a refund's files: "Add a file" wording.
+  const ofPayment = target.owner === "payments" || target.owner === "refunds";
   // Labels from the owner type's own list; a readable fallback while it loads (or fails), never blank.
   const categories = useDocumentCategories();
   const label = (d: ListedDocument) => categoryLabel(categories.data, ownerOfDocument(d, target).owner, d.category);

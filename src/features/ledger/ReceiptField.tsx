@@ -17,13 +17,16 @@ export interface ReceiptFieldProps {
   errors: ReceiptErrors;
   onErrors: (errors: ReceiptErrors) => void;
   disabled?: boolean;
+  /** The field's title. Default "Attach receipt" (the refund form says "Attach proof"). */
+  label?: string;
 }
 
 /**
- * "Attach receipt" of the Record Payment form: one optional file, then its type (the API's payment categories, Receipt by
- * default). The payment can be saved even when the types don't load: the API then uses Receipt.
+ * "Attach receipt" of the Record payment form: one optional file, then its type (the API's payment categories, Receipt by
+ * default). The payment can be saved even when the types don't load: the API then uses Receipt. The refund form uses it too
+ * (a refund's proof takes the payment categories).
  */
-export function ReceiptField({ value, onChange, errors, onErrors, disabled }: ReceiptFieldProps) {
+export function ReceiptField({ value, onChange, errors, onErrors, disabled, label = "Attach receipt" }: ReceiptFieldProps) {
   const categories = useDocumentCategories();
   const options = categoryOptions(categories.data, "payments");
   const category = receiptCategory(value, options);
@@ -38,7 +41,7 @@ export function ReceiptField({ value, onChange, errors, onErrors, disabled }: Re
 
   return (
     <div className="flex flex-col gap-2">
-      <span className="text-small text-text-secondary">Attach receipt</span>
+      <span className="text-small text-text-secondary">{label}</span>
       {value.file ? (
         <PickedFile
           file={value.file}

@@ -37,6 +37,7 @@ import {
   type PropertyGroup,
   type YearOptionalColumn,
 } from "@/features/rent-roll/yearStats";
+import { refundedText } from "@/features/rent-roll/stats";
 import type { RentRollYearResponse, RentRollYearRow, RentRollYearRowsBy, RentRollYearTotals } from "@/types/rentRoll";
 
 type YearColumn = SheetColumn<RentRollYearRow> & {
@@ -67,9 +68,10 @@ function paidOfCharged(paid: string, charged: string) {
  * The Total paid column, in rows, subtotals and the grand total: the paid amount, under it a thin bar and the % of charged
  * (tone by how much is missing; nothing when nothing was charged). The exact amounts are in the tooltip and for screen readers.
  */
-function TotalPaid({ paid, charged, year }: { paid: string; charged: string; year: number }) {
+function TotalPaid({ paid, charged, refunded, year }: { paid: string; charged: string; refunded: string; year: number }) {
   const pct = collectedPercent(paid, charged);
-  const text = `Paid ${formatCurrency(paid)} of ${formatCurrency(charged)} charged`;
+  const refundedLine = refundedText(refunded);
+  const text = `Paid ${formatCurrency(paid)} of ${formatCurrency(charged)} charged${refundedLine ? ` (${refundedLine.toLowerCase()})` : ""}`;
   return (
     <>
       <span aria-hidden className="inline-flex flex-col items-end gap-0.5 py-1" title={pct === null ? text : `${text} (${pct}%)`}>
@@ -80,6 +82,7 @@ function TotalPaid({ paid, charged, year }: { paid: string; charged: string; yea
             <Num className="w-9 text-right">{collectedLabel(pct)}</Num>
           </span>
         )}
+        {refundedLine && <span className="text-caption font-normal text-text-secondary">{refundedLine}</span>}
       </span>
       <span className="sr-only">
         {text} in {year}
@@ -235,8 +238,8 @@ export function YearTable({ data, groups, year, rowsBy = "unit", visible, state,
       sticky: "right",
       className: "font-semibold",
       columnClassName: "px-2",
-      cell: (r) => <TotalPaid paid={r.totalPaid} charged={r.totalCharged} year={year} />,
-      total: (t) => <TotalPaid paid={t.totalPaid} charged={t.totalCharged} year={year} />,
+      cell: (r) => <TotalPaid paid={r.totalPaid} charged={r.totalCharged} refunded={r.totalRefunded} year={year} />,
+      total: (t) => <TotalPaid paid={t.totalPaid} charged={t.totalCharged} refunded={t.totalRefunded} year={year} />,
     },
     {
       key: "lateFees",

@@ -1,6 +1,6 @@
 # src/features/maintenance
 
-Maintenance: the /maintenance page (summary KPIs, filters, Board or Table view), the ticket drawer, the Add / Edit form and the action modals (Assign, Resolve, Cancel). GET /maintenance-tickets is paginated on the server. Managers see only tickets on their assigned properties. "Add Ticket" needs `maintenance.manage` (`can(me, "ticket.manage")`); every other button comes from the ticket's `allowedActions`. Resolving with a cost also needs `expenses.record` (the cost fields are hidden without it). API: ../property-os-api/docs/frontend-handoff/API.md ("Maintenance tickets").
+Maintenance: the /maintenance page (summary KPIs, filters, Board or Table view), the ticket drawer, the Add / Edit form and the action modals (Assign, Resolve, Cancel). GET /maintenance-tickets is paginated on the server. Managers see only tickets on their assigned properties. "Add ticket" needs `maintenance.manage` (`can(me, "ticket.manage")`); every other button comes from the ticket's `allowedActions`. Resolving with a cost also needs `expenses.record` (the cost fields are hidden without it). API: ../property-os-api/docs/frontend-handoff/API.md ("Maintenance tickets").
 
 ## keys.ts
 - `maintenanceKeys`: `all`, `lists`, `list(query)`, `summary(query)`, `detail(id)`. Invalidating `all` refreshes board columns, the table, the vendor Tickets tab, the KPIs, the sidebar badge and details.
@@ -44,7 +44,8 @@ Maintenance: the /maintenance page (summary KPIs, filters, Board or Table view),
 
 ## ticketMenu.tsx
 - `TicketActionKind`, `OnTicketAction`: what a button, menu item or board drop asks the page to do ("open" opens the drawer). `TicketActionOptions`: `onSettled(ok)`, called once the action is saved (true) or failed / its dialog was closed without saving (false).
-- `actionLabel(kind, t)`: "Assign vendor" / "Reassign", "Start work", "Resolve", "Reopen", "Cancel ticket", "Edit" / "Edit resolution".
+- `actionLabel(kind, t)`: the ⋮ menu's labels: "Assign vendor" / "Reassign", "Start work", "Resolve", "Reopen", "Cancel ticket", "Edit" / "Edit resolution".
+- `buttonLabel(kind, t)`: the drawer footer's buttons, verb + object so the row reads the same way: "Edit ticket" / "Edit resolution", "Assign vendor" / "Reassign vendor", "Unassign vendor", "Start work", "Resolve ticket", "Reopen ticket", "Cancel ticket". Tests: `ticketMenu.test.ts`.
 - `allowedKinds(t)`: the actions `allowedActions` allows, in menu order. `ticketMenuItems(t, onAction, kinds?)`: kebab items (Cancel last, red).
 
 ## TicketParts.tsx
@@ -54,7 +55,7 @@ Maintenance: the /maintenance page (summary KPIs, filters, Board or Table view),
 - `useTicketActions({ onOpen })`: `run(kind, ticket)` for cards, rows and the drawer: Unassign, Start, Reopen run at once (toast, or the backend message); Edit, Assign, Resolve, Cancel open their modal (over the drawer). The optional `onSettled(ok)` reports the outcome (board drops snap back on false). Render `dialogs` once.
 
 ## MaintenancePage.tsx
-- `MaintenancePage`: /maintenance. Header + "Add Ticket"; KPIs from the summary for the sidebar scope (Open tickets with the change vs last week, labelled approximate; Emergency with "Open 2h, unassigned", a click filters to Emergency; Average resolution in days; Cost YTD with "$127 / mo avg, over 12 months so far" (the API's `cost.averageMonthly` / `averageMonths`, `averageNote`; "No months yet" when none) and the pending amount); toolbar (search, Property = sidebar scope, Priority, Assignee incl. Unassigned, "Open past SLA" chip with the count, Table view also Status (with counts) and Include cancelled; Clear all; Board / Table toggle saved per browser, default Board). Filters, search, sort and page in the URL; `?ticket=<id>` opens the drawer (also from expense and vendor pages). Phones: Filters sheet, chip and toggle under the search.
+- `MaintenancePage`: /maintenance. Header + "Add ticket"; KPIs from the summary for the sidebar scope (Open tickets with the change vs last week, labelled approximate; Emergency with "Open 2h, unassigned", a click filters to Emergency; Average resolution in days; Cost YTD with "$127 / mo avg, over 12 months so far" (the API's `cost.averageMonthly` / `averageMonths`, `averageNote`; "No months yet" when none) and the pending amount); toolbar (search, Property = sidebar scope, Priority, Assignee incl. Unassigned, "Open past SLA" chip with the count, Table view also Status (with counts) and Include cancelled; Clear all; Board / Table toggle saved per browser, default Board). Filters, search, sort and page in the URL; `?ticket=<id>` opens the drawer (also from expense and vendor pages). Phones: Filters sheet, chip and toggle under the search.
 
 ## TicketBoard.tsx
 - `TicketBoard`: four columns (Open, Assigned, In progress, Resolved this week) with counts, skeleton cards, empty text and a per-column error with Retry; over 100 in a column: "Showing 100 of N" + "View all in Table" (Table view filtered to that status). 2 columns from 768px, 4 from 1200px. Phones: one column under scrolling Tabs with the counts, no drag.
@@ -67,7 +68,7 @@ Maintenance: the /maintenance page (summary KPIs, filters, Board or Table view),
 - `TicketsTable`: Table view (Title with "#1042 · location" under it, Priority / status (stacked; sorts by priority), Assignee, Age / SLA (sorts by created date, newest / oldest; the date on hover), Cost (actual, else "est."), kebab; sorting on the server). Phones: `ListCard`s.
 
 ## TicketDrawer.tsx
-- `TicketDrawer({ id, placeholder?, onAction, onClose })`: lg drawer: details (property, unit / note, SLA with the due time, assignee + trade (the name opens `/vendors/<id>` with `from: "ticket"`, so Back returns to this drawer), description), Costs (estimated, actual, linked expenses with their status; each opens `/expenses/<id>` with `from: "ticket"`, so Back returns to this drawer), History (`TimelineItem`s: created, assigned, started, resolved with stars and note, cancelled with the reason). Footer from `allowedActions`: the main action for the status (Assign / Start / Resolve / Reopen), a few buttons, the rest in a "⋮". 404: "Ticket not found".
+- `TicketDrawer({ id, placeholder?, onAction, onClose })`: lg drawer: details (property, unit / note, SLA with the due time, assignee + trade (the name opens `/vendors/<id>` with `from: "ticket"`, so Back returns to this drawer), description), Costs (estimated, actual, linked expenses with their status; each opens `/expenses/<id>` with `from: "ticket"`, so Back returns to this drawer), History (`TimelineItem`s: created, assigned, started, resolved with stars and note, cancelled with the reason). Footer from `allowedActions`: the main action for the status (Assign / Start / Resolve / Reopen), a few buttons (labels from `buttonLabel`), the rest in a "⋮" (`actionLabel`). 404: "Ticket not found".
 
 ## AssignModal.tsx
 - `AssignModal({ ticket, onSaved?, onClose })`: Assign / Reassign: active vendors except the current one ("· Plumbing", "(insurance expired)"); the move it causes; errors inside.

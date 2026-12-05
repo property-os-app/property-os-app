@@ -16,6 +16,8 @@ function row(over: Partial<RentRollRow> = {}): RentRollRow {
     openingBalance: "0.00",
     charged: "1850.00",
     paid: "1850.00",
+    paidGross: "1850.00",
+    refunded: "0.00",
     rentPaid: "1850.00",
     remaining: "0.00",
     balance: "0.00",
@@ -29,6 +31,8 @@ function row(over: Partial<RentRollRow> = {}): RentRollRow {
 const summary: RentRollResponse["summary"] = {
   totalRentDue: "0.00",
   collected: "0.00",
+  collectedGross: "0.00",
+  refunded: "0.00",
   collectionRate: null,
   outstandingBalance: "0.00",
   overdueCount: 0,

@@ -223,6 +223,7 @@ function LeaseDetail({ lease }: { lease: Lease }) {
   const canCharge = can(user, "charge.create");
   const canPay = can(user, "payment.create");
   const canVoid = can(user, "entry.void");
+  const canManagePayments = can(user, "payment.manage");
   const canSettle = can(user, "deposit.settle");
 
   // An old (history-only) lease is never billed: no ledger call, no Ledger tab, no money actions.
@@ -303,7 +304,7 @@ function LeaseDetail({ lease }: { lease: Lease }) {
   const payButton = (primaryVariant: boolean) =>
     canPay && (
       <Button variant={primaryVariant ? "primary" : "secondary"} disabled={summary === undefined} onClick={() => setPaying(true)}>
-        Record Payment
+        Record payment
       </Button>
     );
 
@@ -315,10 +316,10 @@ function LeaseDetail({ lease }: { lease: Lease }) {
           Delete draft
         </Button>
         <Button icon={editIcon} disabled={busy} onClick={() => setEditing(true)}>
-          Edit
+          Edit draft
         </Button>
         <Button variant="primary" disabled={busy} aria-busy={busy || undefined} onClick={() => void onActivate()}>
-          {busy ? "Activating..." : "Activate"}
+          {busy ? "Activating..." : "Activate lease"}
         </Button>
       </>
     );
@@ -328,7 +329,7 @@ function LeaseDetail({ lease }: { lease: Lease }) {
         {canEdit && <Button onClick={() => setEnding(true)}>{endActionLabel(lease)}</Button>}
         {canEdit && (
           <Button icon={editIcon} onClick={() => setEditing(true)}>
-            Edit
+            Edit lease
           </Button>
         )}
         {chargeButton}
@@ -341,7 +342,7 @@ function LeaseDetail({ lease }: { lease: Lease }) {
       <>
         {canDeleteLease(lease, documents.data?.length) && (
           <Button variant="ghost" onClick={() => setDeleting(true)}>
-            Delete
+            Delete lease
           </Button>
         )}
         <Button icon={editIcon} onClick={() => setEditing(true)}>
@@ -432,7 +433,18 @@ function LeaseDetail({ lease }: { lease: Lease }) {
               label="Total paid"
               loading={ledger.isPending}
               value={summary ? formatCurrency(summary.totalPaid) : <Dash />}
-              note={ledger.isError ? ledgerRetry : summary ? `of ${formatCurrency(summary.totalCharged)} charged` : <Dash />}
+              note={
+                ledger.isError ? (
+                  ledgerRetry
+                ) : summary ? (
+                  <>
+                    of {formatCurrency(summary.totalCharged)} charged
+                    {toCents(summary.totalRefunded) > 0 && <span className="block">Refunded {formatCurrency(summary.totalRefunded)}</span>}
+                  </>
+                ) : (
+                  <Dash />
+                )
+              }
               className={summary ? "text-success" : undefined}
             />
             <EndTile lease={lease} />
@@ -480,7 +492,7 @@ function LeaseDetail({ lease }: { lease: Lease }) {
             <EmptyState icon={<Wallet strokeWidth={1.5} />} title="No ledger on a draft" description="Activate the lease to add charges and payments." />
           </Card>
         ) : (
-          <LedgerView lease={lease} canVoid={canVoid} canCharge={canCharge} canPay={canPay} onOpenDeposit={openDeposit} />
+          <LedgerView lease={lease} canVoid={canVoid} canCharge={canCharge} canPay={canPay} canManagePayments={canManagePayments} onOpenDeposit={openDeposit} />
         )
       ) : tab === "details" ? (
         <DetailsTab

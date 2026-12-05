@@ -26,8 +26,11 @@ export interface RentRollRow {
   openingBalance: string;
   /** Non-voided charges of any type due in the month. */
   charged: string;
-  /** Non-voided payments dated in the month (cash received). */
+  /** Non-voided payments dated in the month, net of their refunds (whatever the refund's date). */
   paid: string;
+  /** The same payments as received, and their refunds: paidGross - refunded = paid. */
+  paidGross: string;
+  refunded: string;
   /** Of `charged`, what the payments recorded so far have paid (FIFO, as the ledger cards; a later payment counts). */
   rentPaid: string;
   /** charged - rentPaid: still open of the month's charges. */
@@ -46,7 +49,11 @@ export interface RentRollResponse {
   rows: RentRollRow[];
   summary: {
     totalRentDue: string;
+    /** Sum of rows[].paid: net of refunds. */
     collected: string;
+    /** The same payments as received, and their refunds (collectedGross - collected). */
+    collectedGross: string;
+    refunded: string;
     /** "85.50", or null when totalRentDue is 0. */
     collectionRate: string | null;
     /** Sum of positive row balances (never negative). */
@@ -145,8 +152,11 @@ interface RentRollYearRowBase {
   /** rows=lease: the row's lease. rows=unit: the current lease (the ACTIVE one covering today, else the latest to start). null without one. */
   lease: RentRollYearLease | null;
   totalCharged: string;
-  /** The spreadsheet's "Total" column. */
+  /** The spreadsheet's "Total" column, net of refunds. */
   totalPaid: string;
+  /** The year's payments as received, and their refunds: totalPaidGross - totalRefunded = totalPaid. */
+  totalPaidGross: string;
+  totalRefunded: string;
   /** Non-voided LATE_FEE charges due in the year, already inside charged. */
   lateFees: string;
   /** The unit's months with no lease term, up to the current UTC month only. Same on every row of the unit. */
@@ -181,7 +191,11 @@ export interface RentRollYearTotals {
   /** 12, January first. */
   months: { month: string; charged: string; paid: string }[];
   totalCharged: string;
+  /** Net of refunds. */
   totalPaid: string;
+  totalPaidGross: string;
+  /** totalPaidGross - totalPaid. */
+  totalRefunded: string;
   lateFees: string;
 }
 

@@ -50,7 +50,7 @@ export interface RentRollHeaderProps {
    * copy keeps its space, so row 1 is just as wide and wraps under the title at the same widths in both views. Phones: never here.
    */
   rowsSwitch?: ReactNode;
-  /** Record Payment (both views; leave out without payment.create). Desktop: last in row 1, far right; phones: shares the Export row. */
+  /** Record payment (both views; leave out without payment.create). Desktop: last in row 1, far right; phones: shares the Export row. */
   recordPayment?: { onClick: () => void; disabled: boolean; title?: string };
   search: { value: string; onChange: (value: string) => void };
   /** Desktop row 2, after search and Property: the view's own chips and controls. */
@@ -62,7 +62,7 @@ export interface RentRollHeaderProps {
 /**
  * The Rent Roll header shared by the Month and Year views, so switching only changes the content, never where the controls are.
  * Row 1: title and a one-line description; then, right-aligned: By unit | By tenant (Year view only), the Month | Year switch,
- * the period picker, Export CSV, Record Payment. The Month view keeps the switch's space (invisible), so nothing moves between views.
+ * the period picker, Export CSV, Record payment. The Month view keeps the switch's space (invisible), so nothing moves between views.
  * Row 2 (desktop): search and Property at fixed widths, then the view's `controls`. Phones: the switch, the picker and the
  * Export row stacked, then search + Filters (the sheet holds the view's filters and Property). The KPIs come after this, in each view.
  */
@@ -76,7 +76,7 @@ export function RentRollHeader({ view, period, description, picker, export: exp,
   const paymentButton = (className?: string) =>
     recordPayment && (
       <Button variant="primary" className={className} icon={<Plus size={16} strokeWidth={1.5} />} disabled={recordPayment.disabled} title={recordPayment.title} onClick={recordPayment.onClick}>
-        Record Payment
+        Record payment
       </Button>
     );
   const searchBox = (

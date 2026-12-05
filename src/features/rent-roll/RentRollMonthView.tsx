@@ -28,6 +28,7 @@ import {
   collectionBreakdown,
   collectionNote,
   depositAppliedNote,
+  refundedText,
   depositsHeldNote,
   isPastMonth,
   leaseCountText,
@@ -72,12 +73,12 @@ const sortOptions: SortOption[] = [
   { key: "balance", label: "Balance", kind: "money" },
 ];
 
-/** Record Payment: from the header (choose a tenant) or preset to one lease. */
+/** Record payment: from the header (choose a tenant) or preset to one lease. */
 type PaymentOpen = { leaseId?: string };
 
 /**
  * /rent-roll Month view (the default; Year view is RentRollYearView). The shared RentRollHeader (same layout as the Year view):
- * Month | Year, month picker (?month=YYYY-MM), Export CSV (the whole month, monthCsv), Record Payment; search + Property, then
+ * Month | Year, month picker (?month=YYYY-MM), Export CSV (the whole month, monthCsv), Record payment; search + Property, then
  * the status segments, sort (cards) and table/cards toggle. Then the KPIs from the summary, the table with totals and Add charge. Rent is billed automatically (Settings → Billing), so there is no generate button. A row (or "Open ledger") opens the lease page, Ledger tab.
  */
 export function RentRollMonthView() {
@@ -279,6 +280,7 @@ export function RentRollMonthView() {
                 {summary?.collectionRate === null ? "Nothing billed yet" : `of ${formatCompactCurrency(summary?.totalRentDue)} due`}
                 {collectedNote && <span className="block">{collectedNote}</span>}
                 {depositAppliedNote(summary?.depositApplied) && <span className="block">{depositAppliedNote(summary?.depositApplied)}</span>}
+                {refundedText(summary?.refunded) && <span className="block">{refundedText(summary?.refunded)}</span>}
               </>
             ) : undefined
           }

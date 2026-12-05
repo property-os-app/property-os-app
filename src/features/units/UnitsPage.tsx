@@ -103,7 +103,7 @@ export function UnitsPage() {
   const addButton = (variant: "primary" | "secondary") =>
     canCreate ? (
       <Button variant={variant} icon={<Plus size={16} strokeWidth={1.5} />} onClick={() => setFormOpen(true)}>
-        Add Unit
+        Add unit
       </Button>
     ) : undefined;
 
