@@ -2,7 +2,7 @@ import { Link, useNavigate } from "react-router";
 import { Badge, Dash, Num, Small } from "@/components/atoms";
 import { ListCard } from "@/components/molecules";
 import { CardList, DataTable, type Column, type DataTableProps } from "@/components/organisms";
-import { centsToAmount, formatCompactCurrency, formatCurrency, formatPercent } from "@/lib/format";
+import { centsToAmount, formatCurrency, formatPercent } from "@/lib/format";
 import { propertyTypeLabels } from "@/lib/labels";
 import { useIsMobile } from "@/lib/useIsMobile";
 import type { PropertyRow } from "@/features/properties/PropertyCard";
@@ -36,7 +36,7 @@ const columns: Column<PropertyRow>[] = [
         <span className="whitespace-normal">{r.property.managers.map((m) => m.name).join(", ")}</span>
       ),
   },
-  { key: "value", header: "Value", align: "right", sortable: true, cell: (r) => formatCompactCurrency(r.property.propertyValue) },
+  { key: "value", header: "Value", align: "right", sortable: true, cell: (r) => formatCurrency(r.property.propertyValue) },
 ];
 
 type Props = Pick<DataTableProps<PropertyRow>, "rows" | "state" | "sort" | "onSortChange" | "empty" | "error" | "footer">;

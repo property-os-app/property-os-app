@@ -6,7 +6,7 @@ import { Card, CardHeader, EmptyState, IconTile, IconTileGrid, InlineError, Keba
 import { ConfirmDialog } from "@/components/organisms";
 import { usePageTitle } from "@/app/pageTitle";
 import { ApiError, errorText } from "@/lib/api";
-import { centsToAmount, formatCompactCurrency, formatCurrency, formatDate, formatPercent } from "@/lib/format";
+import { centsToAmount, formatCurrency, formatDate, formatPercent } from "@/lib/format";
 import { plural, propertyTypeLabels } from "@/lib/labels";
 import { useAuth } from "@/features/auth/authContext";
 import { can } from "@/features/auth/permissions";
@@ -202,12 +202,12 @@ function PropertyDetail({ property }: { property: Property }) {
               <Tile
                 label="Monthly rent"
                 loading={rentLoading}
-                value={formatCompactCurrency(centsToAmount(rentCents))}
+                value={formatCurrency(centsToAmount(rentCents))}
                 note="From active leases"
                 className="text-success"
               />
               <Tile label="Units" loading={unitsLoading} value={property.unitCount} note={`${counts.VACANT} vacant`} />
-              <Tile label="Current value" loading={false} value={formatCompactCurrency(property.propertyValue)} note={`Acquired ${acquired}`} />
+              <Tile label="Current value" loading={false} value={formatCurrency(property.propertyValue)} note={`Acquired ${acquired}`} />
             </div>
 
             <div className="flex flex-wrap items-center gap-x-6 gap-y-2">

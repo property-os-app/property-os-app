@@ -1,5 +1,5 @@
 /** Numbers and notes the frontend computes for units and their active lease. All money math in integer cents. */
-import { centsToAmount, formatCompactCurrency, formatCurrency, toCents } from "@/lib/format";
+import { centsToAmount, formatCurrency, toCents } from "@/lib/format";
 import { plural, unitLayout, unitLabel } from "@/lib/labels";
 import { compareNatural } from "@/lib/sort";
 import { sumCents } from "@/features/properties/stats";
@@ -38,12 +38,12 @@ export function maintenanceNote(rows: UnitListRow[]): string {
   return plural(list.length, "unit");
 }
 
-/** "Vacant" KPI: "$4.5K / mo listed" over the known listed rents, plus how many aren't set (never counted as $0). */
+/** "Vacant" KPI: "$4,500.00 / mo listed" over the known listed rents, plus how many aren't set (never counted as $0). */
 export function vacantListedText(units: Unit[]): string {
   const vacant = units.filter((u) => u.status === "VACANT");
   const known = vacant.flatMap((u) => (u.monthlyRent === null ? [] : [u.monthlyRent]));
   const unknown = vacant.length - known.length;
-  const total = known.length > 0 || unknown === 0 ? `${formatCompactCurrency(centsToAmount(sumCents(known)))} / mo listed` : null;
+  const total = known.length > 0 || unknown === 0 ? `${formatCurrency(centsToAmount(sumCents(known)))} / mo listed` : null;
   return [total, unknown > 0 ? `${unknown} not set` : null].filter(Boolean).join(" · ");
 }
 

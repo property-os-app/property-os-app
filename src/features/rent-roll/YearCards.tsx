@@ -3,7 +3,7 @@ import { Badge, Num } from "@/components/atoms";
 import { ListCard } from "@/components/molecules";
 import { CardList } from "@/components/organisms";
 import { cn } from "@/lib/cn";
-import { formatCurrency, formatCurrencyShort, toCents } from "@/lib/format";
+import { formatCurrency, toCents } from "@/lib/format";
 import { groupAccent, type AccentOrder } from "@/lib/groupAccent";
 import { unitLabel } from "@/lib/labels";
 import { MonthStrip } from "@/features/rent-roll/MonthStrip";
@@ -13,13 +13,23 @@ import type { RentRollYearResponse, RentRollYearRow, RentRollYearTotals } from "
 /** One item of the phone list: a property's subtotal card (before its rows) or a row card. */
 type Item = { kind: "property"; group: PropertyGroup } | { kind: "row"; row: RentRollYearRow };
 
-/** "Paid $X" with "of $Y · late fees $Z" under it (short money, so the card's title keeps its room), for the total and subtotal cards. */
+/** "of $Y", then "late fees $Z" and "refunded $R" when there are any, one per line: full amounts side by side would squeeze the title. */
+function amountCaption(charged: string, refunded: string, lateFees = "0.00") {
+  return (
+    <>
+      of {formatCurrency(charged)}
+      {toCents(lateFees) !== 0 && <span className="block">late fees {formatCurrency(lateFees)}</span>}
+      {toCents(refunded) > 0 && <span className="block">refunded {formatCurrency(refunded)}</span>}
+    </>
+  );
+}
+
+/** "Paid $X" with the caption under it, for the total and subtotal cards. */
 function totalsAmount(t: RentRollYearTotals) {
-  const late = toCents(t.lateFees) !== 0 ? ` · late fees ${formatCurrencyShort(t.lateFees)}` : "";
   return {
     label: "Paid",
-    value: <Num title={formatCurrency(t.totalPaid)}>{formatCurrencyShort(t.totalPaid)}</Num>,
-    caption: `of ${formatCurrencyShort(t.totalCharged)}${late}${toCents(t.totalRefunded) > 0 ? ` · refunded ${formatCurrencyShort(t.totalRefunded)}` : ""}`,
+    value: <Num>{formatCurrency(t.totalPaid)}</Num>,
+    caption: amountCaption(t.totalCharged, t.totalRefunded, t.lateFees),
   };
 }
 
@@ -81,7 +91,7 @@ export function YearCards({ data, groups, year, state, empty, error, note, onOpe
               badge={
                 reserved ? <Badge tone="neutral">Reserved</Badge> : r.renewalAlert ? <Badge tone={renewalAlertTone[r.renewalAlert]}>{renewalAlertLabels[r.renewalAlert]}</Badge> : undefined
               }
-              amount={{ label: `Paid ${year}`, value: <Num title={formatCurrency(r.totalPaid)}>{formatCurrencyShort(r.totalPaid)}</Num>, caption: `of ${formatCurrencyShort(r.totalCharged)}${toCents(r.totalRefunded) > 0 ? ` · refunded ${formatCurrencyShort(r.totalRefunded)}` : ""}` }}
+              amount={{ label: `Paid ${year}`, value: <Num>{formatCurrency(r.totalPaid)}</Num>, caption: amountCaption(r.totalCharged, r.totalRefunded) }}
               note={<MonthStrip row={r} year={year} />}
               onOpen={() => onOpen(r)}
               openLabel={r.lease ? `Open lease ${r.lease.leaseNumber}, ${names}` : `Open ${unitLabel(r.unit.unitNumber)}, ${names.toLowerCase()}`}

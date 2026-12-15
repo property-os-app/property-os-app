@@ -5,7 +5,7 @@ import { Button, Dash, Skeleton, Small } from "@/components/atoms";
 import { KpiCard, SegmentedControl, toast } from "@/components/molecules";
 import { PageHeader, Pagination } from "@/components/organisms";
 import { errorText } from "@/lib/api";
-import { addMonthsYM, centsToAmount, currentMonthUTC, formatCompactCurrency, formatPercent, formatMonth } from "@/lib/format";
+import { addMonthsYM, centsToAmount, currentMonthUTC, formatCurrency, formatPercent, formatMonth } from "@/lib/format";
 import { plural, rentStatusLabels } from "@/lib/labels";
 import { useClientTable, type SortColumn } from "@/lib/useClientTable";
 import { useIsMobile } from "@/lib/useIsMobile";
@@ -272,12 +272,12 @@ export function RentRollMonthView() {
         <KpiCard
           label="Total collected"
           tone="success"
-          value={kpi(formatCompactCurrency(summary?.collected))}
+          value={kpi(formatCurrency(summary?.collected))}
           delta={ready && summary?.collectionRate !== null ? { direction: "up", label: formatPercent(summary?.collectionRate) } : undefined}
           note={
             ready ? (
               <>
-                {summary?.collectionRate === null ? "Nothing billed yet" : `of ${formatCompactCurrency(summary?.totalRentDue)} due`}
+                {summary?.collectionRate === null ? "Nothing billed yet" : `of ${formatCurrency(summary?.totalRentDue)} due`}
                 {collectedNote && <span className="block">{collectedNote}</span>}
                 {depositAppliedNote(summary?.depositApplied) && <span className="block">{depositAppliedNote(summary?.depositApplied)}</span>}
                 {refundedText(summary?.refunded) && <span className="block">{refundedText(summary?.refunded)}</span>}
@@ -288,7 +288,7 @@ export function RentRollMonthView() {
         <KpiCard
           label="Outstanding balance"
           tone="danger"
-          value={kpi(formatCompactCurrency(summary?.outstandingBalance))}
+          value={kpi(formatCurrency(summary?.outstandingBalance))}
           delta={ready ? { direction: "down", label: plural(owingCount(allRows), "lease") } : undefined}
           note={ready ? `${summary?.overdueCount ?? 0} overdue` : undefined}
         />
@@ -296,12 +296,12 @@ export function RentRollMonthView() {
           // overdueTotal adds up the whole balances of OVERDUE rows (they can include charges due later this month).
           label="Owed by overdue leases"
           tone="danger"
-          value={kpi(formatCompactCurrency(summary?.overdueTotal))}
+          value={kpi(formatCurrency(summary?.overdueTotal))}
           note={ready ? `${plural(summary?.overdueCount ?? 0, "lease")} past their due date` : undefined}
         />
         <KpiCard
           label="Deposits held"
-          value={kpi(formatCompactCurrency(summary?.securityDepositsHeld))}
+          value={kpi(formatCurrency(summary?.securityDepositsHeld))}
           note={ready ? depositsHeldNote(summary?.petDepositsHeld, summary?.activeDepositCount ?? 0, isCurrent) : undefined}
         />
       </RentRollKpiRow>

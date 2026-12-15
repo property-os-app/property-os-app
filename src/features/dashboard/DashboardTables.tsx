@@ -18,19 +18,25 @@ import { unitLabel } from "@/lib/labels";
 /** Router state for rows opened here: the lease page shows "← Dashboard" and highlights Dashboard. */
 const fromDashboard: LeasePageState = { from: "dashboard" };
 
+/** Tenant and Unit share the width the last column leaves; long text is cut with "…" (full text on hover). */
+const textColumn = "w-1/2 max-w-0";
+
 function TenantCell({ name }: { name: string | undefined }) {
   return (
     <span className="flex min-w-0 items-center gap-2">
       <Avatar name={name ?? "-"} size={24} />
-      <span className="truncate">{name ?? "No tenant"}</span>
+      <span className="truncate" title={name}>
+        {name ?? "No tenant"}
+      </span>
     </span>
   );
 }
 
 function UnitCell({ unit, property }: { unit: string; property: string }) {
+  const text = `${unit}, ${property}`;
   return (
-    <span className="block truncate text-text-secondary">
-      {unit}, {property}
+    <span className="block truncate text-text-secondary" title={text}>
+      {text}
     </span>
   );
 }
@@ -62,17 +68,17 @@ const dashboardLink = (href: string, p: { className: string; "aria-label": strin
 export function AtRiskLeasesTable({ atRisk }: { atRisk: Section<Lease[]> }) {
   const navigate = useNavigate();
   const isMobile = useIsMobile();
-  const empty = { title: "Nothing at risk", description: "No leases ending in the next 60 days." };
+  const empty = { title: "Nothing ending soon", description: "No leases ending in the next 60 days." };
   const error = { title: "Couldn't load leases", description: errorText(atRisk.error), onRetry: atRisk.retry };
   if (isMobile) {
     return (
-      <TableCard title="At-risk leases" viewAll="/leases">
+      <TableCard title="Not renewed" viewAll="/leases">
         <CardList
           flat
           className="border-t border-border-subtle"
           rows={atRisk.data ?? []}
           rowKey={(l) => l.id}
-          caption="At-risk leases"
+          caption="Not renewed"
           skeletons={3}
           state={tableState(atRisk)}
           empty={empty}
@@ -98,8 +104,8 @@ export function AtRiskLeasesTable({ atRisk }: { atRisk: Section<Lease[]> }) {
     );
   }
   const columns: Column<Lease>[] = [
-    { key: "tenant", header: "Tenant", className: "max-w-40", cell: (l) => <TenantCell name={primaryTenant(l)?.fullName} /> },
-    { key: "unit", header: "Unit", className: "max-w-40", cell: (l) => <UnitCell unit={unitLabel(l.unit.unitNumber)} property={l.unit.property.name} /> },
+    { key: "tenant", header: "Tenant", className: textColumn, cell: (l) => <TenantCell name={primaryTenant(l)?.fullName} /> },
+    { key: "unit", header: "Unit", className: textColumn, cell: (l) => <UnitCell unit={unitLabel(l.unit.unitNumber)} property={l.unit.property.name} /> },
     {
       key: "expires",
       header: "Expires",
@@ -111,7 +117,7 @@ export function AtRiskLeasesTable({ atRisk }: { atRisk: Section<Lease[]> }) {
     },
   ];
   return (
-    <TableCard title="At-risk leases" viewAll="/leases">
+    <TableCard title="Not renewed" viewAll="/leases">
       <DataTable
         className="rounded-none border-0 border-t"
         columns={columns}
@@ -119,7 +125,8 @@ export function AtRiskLeasesTable({ atRisk }: { atRisk: Section<Lease[]> }) {
         rowKey={(l) => l.id}
         onRowClick={(l) => void navigate(`/leases/${encodeURIComponent(l.id)}`, { state: fromDashboard })}
         density="compact"
-        caption="At-risk leases"
+        fit
+        caption="Not renewed"
         state={tableState(atRisk)}
         empty={empty}
         error={error}
@@ -169,8 +176,8 @@ export function OverdueRentTable({ overdue }: { overdue: Section<{ row: RentRoll
     );
   }
   const columns: Column<{ row: RentRollRow; note: string | null }>[] = [
-    { key: "tenant", header: "Tenant", className: "max-w-40", cell: ({ row }) => <TenantCell name={row.primaryTenant?.fullName} /> },
-    { key: "unit", header: "Unit", className: "max-w-40", cell: ({ row }) => <UnitCell unit={unitLabel(row.unit.unitNumber)} property={row.unit.property.name} /> },
+    { key: "tenant", header: "Tenant", className: textColumn, cell: ({ row }) => <TenantCell name={row.primaryTenant?.fullName} /> },
+    { key: "unit", header: "Unit", className: textColumn, cell: ({ row }) => <UnitCell unit={unitLabel(row.unit.unitNumber)} property={row.unit.property.name} /> },
     {
       key: "balance",
       header: "Balance",
@@ -192,6 +199,7 @@ export function OverdueRentTable({ overdue }: { overdue: Section<{ row: RentRoll
         rowKey={({ row }) => row.leaseId}
         onRowClick={({ row }) => void navigate(`/leases/${encodeURIComponent(row.leaseId)}?tab=ledger`, { state: fromDashboard })}
         density="compact"
+        fit
         caption="Overdue rent"
         state={tableState(overdue)}
         empty={empty}

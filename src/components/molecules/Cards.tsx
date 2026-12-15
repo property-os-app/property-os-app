@@ -1,6 +1,6 @@
 import * as React from "react";
 import { cn } from "@/lib/cn";
-import { Overline, Display, HeroStat, Small, Caption } from "@/components/atoms/Typography";
+import { Overline, Display, FitNumber, HeroStat, Small, Caption } from "@/components/atoms/Typography";
 import { Delta } from "@/components/atoms/Badge";
 
 /** Surface-1 card with 1px border, no shadow. */
@@ -66,7 +66,7 @@ export function KpiCard({ label, value, tone = "default", delta, note, href, onC
   const content = (
     <>
       <Overline>{label}</Overline>
-      <Display className={cn("mt-2", tone === "success" && "text-success", tone === "danger" && "text-danger", tone === "warning" && "text-warning")}>{value}</Display>
+      <Display className={cn("mt-2", tone === "success" && "text-success", tone === "danger" && "text-danger", tone === "warning" && "text-warning")}>{typeof value === "string" ? <FitNumber>{value}</FitNumber> : value}</Display>
       <div className={cn(delta && "mt-2")}>{delta && <Delta direction={delta.direction}>{delta.label}</Delta>}</div>
       <div className={cn(note && "mt-2")}>{note && <Caption className="block">{note}</Caption>}</div>
     </>
@@ -102,7 +102,7 @@ export function HeroStatCard({ label, value, note, tone = "neutral", className }
     >
       <Overline>{label}</Overline>
       {/* Sized by the card's own width (container query): 24px in a narrow card, 32px, then 48px when "$42,500.00" fits. */}
-      <HeroStat className={cn("text-h1 font-extrabold tracking-[-0.02em] @[14rem]:text-display @[18rem]:text-hero", tone === "success" && "text-success", tone === "danger" && "text-danger")}>{value}</HeroStat>
+      <HeroStat className={cn("text-h1 font-extrabold tracking-[-0.02em] @[14rem]:text-display @[18rem]:text-hero", tone === "success" && "text-success", tone === "danger" && "text-danger")}>{typeof value === "string" ? <FitNumber>{value}</FitNumber> : value}</HeroStat>
       {note && <Small>{note}</Small>}
     </div>
   );

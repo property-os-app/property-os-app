@@ -3,6 +3,7 @@ import { BarChart3 } from "lucide-react";
 import { Skeleton } from "@/components/atoms/Skeleton";
 import { EmptyState, InlineError } from "@/components/molecules/Feedback";
 import { cn } from "@/lib/cn";
+import { formatCurrency } from "@/lib/format";
 
 /**
  * Dependency-free charts that follow the guideline palette:
@@ -16,11 +17,11 @@ export interface IncomeExpenseChartProps {
   data: MonthPoint[];
   height?: number;
   className?: string;
-  /** Format for the accessible table. */
+  /** Format for the accessible table. Default: `income` / `expenses` are dollars, shown in full. */
   format?: (n: number) => string;
 }
 
-export function IncomeExpenseChart({ data, height = 220, className, format = (n) => `$${n.toFixed(1)}K` }: IncomeExpenseChartProps) {
+export function IncomeExpenseChart({ data, height = 220, className, format = formatCurrency }: IncomeExpenseChartProps) {
   const max = Math.max(...data.map((d) => Math.max(d.income, d.expenses))) * 1.05 || 1;
   const w = 600;
   const pts = data.map((d, i) => `${Math.round(((i + 0.5) / data.length) * w)},${Math.round(height - ((d.income - d.expenses) / max) * (height - 20))}`).join(" ");
@@ -272,7 +273,15 @@ export function BarChart({
       )}
       <div className="flex gap-2">
         {/* Y-axis labels */}
-        <div aria-hidden className="relative w-12 shrink-0 text-right text-caption tabular text-text-secondary" style={{ height }}>
+        <div aria-hidden className="relative min-w-12 shrink-0 text-right text-caption tabular text-text-secondary" style={{ height }}>
+          {/* Invisible copies in the flow make the axis as wide as its longest label ("$2,750,000"). */}
+          <div className="invisible h-0 overflow-hidden">
+            {ticks.map((t) => (
+              <span key={t} className="block whitespace-nowrap">
+                {formatTick(t)}
+              </span>
+            ))}
+          </div>
           {ticks.map((t) => (
             <span key={t} className="absolute right-0 translate-y-1/2 whitespace-nowrap" style={{ bottom: `${pctOf(t)}%` }}>
               {formatTick(t)}

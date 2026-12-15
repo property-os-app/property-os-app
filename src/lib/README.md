@@ -46,8 +46,7 @@ Cold start on free hosting (the API server sleeps when idle and takes up to a mi
 
 ## format.ts (design system file, adapted to our API)
 - `formatCurrency(value)`: "1200.00" -> "$1,200.00", "-150.00" -> "-$150.00"; empty -> "-". Numbers still work.
-- `formatCurrencyShort(value)`: "$2,000" for dense grids; cents only when not .00 ("$2,150.50"); built on `formatCurrency` (integer cents).
-- `formatCompactCurrency(value)`: "$128.4K" / "$24.6M" for KPIs; rounds in cents before picking the unit ($999.50 -> "$1.0K"); no minus on a value that rounds to $0.
+- `formatCurrencyTick(value)`: chart axis ticks only, the full amount without ".00" ("$2,750,000"). Money is never shortened with K or M.
 - `formatPercent(value, digits)`: "94.2%", accepts strings.
 - `toCents(value)`: money string -> integer cents with no float math. Do all sums and comparisons in cents.
 - `centsToAmount(cents)`: cents -> number with max 2 decimals, for sending to the API.
@@ -153,7 +152,7 @@ Links that open the user's own phone and email apps (no backend).
 - `groupAccent.test.ts`: order by name A→Z ignoring case, then id (any input order; "746 …" before "8 …" like the API), 5 properties all different, neighbours in display order differ and the 6th wraps, the filter doesn't change a colour, the hash fallback; the palette (light and dark) is saturated and at least 30° of hue from the Paid, Overdue / Unpaid and Partial colours.
 - `sidebarPref.test.ts`: expanded by default, a saved choice, garbage, storage that throws on read and write, missing storage.
 - `fullscreen.test.ts`: request succeeds / refused / unsupported (not called), exit only when in full screen and never throws, the left-full-screen check (browser vs in-app only).
-- `format.test.ts`: money (`toCents`, `centsToAmount`, `formatCurrency`, `formatCurrencyShort`, `formatCompactCurrency`, `formatPercent`) and dates (`parseDateOnly`, `formatDate`, `formatTimestampDate`, today / UTC today, `daysUntil`, `daysSince`, month helpers), in UTC and America/New_York with a fake "now".
+- `format.test.ts`: money (`toCents`, `centsToAmount`, `formatCurrency`, `formatCurrencyTick`, `formatPercent`) and dates (`parseDateOnly`, `formatDate`, `formatTimestampDate`, today / UTC today, `daysUntil`, `daysSince`, month helpers), in UTC and America/New_York with a fake "now".
 - `contact.test.ts`: `telHref`, `mailtoHref` (encoding, optional parts), `firstName`.
 - `clipboard.test.ts`: `copyText` on the Clipboard API path and that it never throws.
 - `tableParams.test.ts`: reading and writing list state in the URL, fallbacks and round trip.

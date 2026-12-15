@@ -5,7 +5,7 @@
  */
 import { cancelledText, leaseEndDate } from "@/features/leases/leaseEnd";
 import { statusLabel } from "@/components/molecules/StatusBadge";
-import { currentMonthUTC, EMPTY, formatCurrency, formatCurrencyShort, formatDate, isMonth, toCents, todayUTC } from "@/lib/format";
+import { currentMonthUTC, EMPTY, formatCurrency, formatDate, isMonth, toCents, todayUTC } from "@/lib/format";
 import type {
   RenewalAlert,
   RentRollYearCell,
@@ -171,15 +171,15 @@ export function toneOf(cell: RentRollYearCell, reserved = false): { cell: string
 const MONEY_STATUSES = new Set<RentRollYearCellStatus>(["PAID", "PARTIAL", "UNPAID", "OVERDUE"]);
 
 /**
- * What a desktop cell shows: the paid amount in short money ("$2,000", "$2,150.50"), "" for an empty cell (vacant and
+ * What a desktop cell shows: the paid amount in full ("$2,000.00"), "" for an empty cell (vacant and
  * reserved months are stripes; future months stay empty unless something was paid), or null (render a Dash: outside the
  * lease, not billed).
  */
 export function cellDisplay(cell: RentRollYearCell): string | null {
   if (cell.status === "VACANT") return "";
   if (cell.status === "OUTSIDE_LEASE") return null;
-  if (MONEY_STATUSES.has(cell.status)) return formatCurrencyShort(cell.paid);
-  if (toCents(cell.paid) !== 0) return formatCurrencyShort(cell.paid);
+  if (MONEY_STATUSES.has(cell.status)) return formatCurrency(cell.paid);
+  if (toCents(cell.paid) !== 0) return formatCurrency(cell.paid);
   return cell.status === "FUTURE" ? "" : null;
 }
 

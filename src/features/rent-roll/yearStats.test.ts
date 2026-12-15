@@ -179,17 +179,17 @@ describe("cell status → tone and label", () => {
 });
 
 describe("cellDisplay", () => {
-  it("shows the paid amount in short money on money statuses, even $0", () => {
-    expect(cellDisplay(cell("2026-10", "PARTIAL", "1000.00", "2850.00", "1850.00"))).toBe("$1,000");
+  it("shows the paid amount in full on money statuses, even $0", () => {
+    expect(cellDisplay(cell("2026-10", "PARTIAL", "1000.00", "2850.00", "1850.00"))).toBe("$1,000.00");
     expect(cellDisplay(cell("2026-10", "PARTIAL", "2150.50", "2850.00", "699.50"))).toBe("$2,150.50");
-    expect(cellDisplay(cell("2026-10", "UNPAID", "0.00", "2850.00", "2850.00"))).toBe("$0");
+    expect(cellDisplay(cell("2026-10", "UNPAID", "0.00", "2850.00", "2850.00"))).toBe("$0.00");
   });
   it("leaves vacant and unpaid future months empty, and a dash outside a lease", () => {
     expect(cellDisplay(cell("2026-05", "VACANT"))).toBe("");
     expect(cellDisplay(cell("2026-12", "FUTURE"))).toBe("");
     expect(cellDisplay(cell("2026-12", "OUTSIDE_LEASE"))).toBeNull();
     expect(cellDisplay(cell("2026-11", "NOT_BILLED"))).toBeNull();
-    expect(cellDisplay(cell("2026-12", "FUTURE", "500.00"))).toBe("$500");
+    expect(cellDisplay(cell("2026-12", "FUTURE", "500.00"))).toBe("$500.00");
   });
 });
 
@@ -538,7 +538,7 @@ describe("rows by tenant (one row per lease)", () => {
 
   it("uses the same cell colours as by unit", () => {
     expect(monthCellClass(newer.months[6])).toBe(cellTone.UNPAID.cell);
-    expect(cellDisplay(older.months[0]!)).toBe("$2,000");
+    expect(cellDisplay(older.months[0]!)).toBe("$2,000.00");
   });
 
   it("names the row's own tenant in the tooltip, only in that lease's months", () => {

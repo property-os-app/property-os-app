@@ -9,6 +9,7 @@
 - Buttons in the same row read the same way (verb + object if any of them names the object), in sentence case.
 - Colors: only use the design system theme classes (for example bg-bg, bg-surface-1, text-text-primary, text-text-secondary, border-border-subtle, text-success, bg-warning-soft). Never hard-coded colors (bg-white, text-gray-500, #hex), so the dark theme (class 'dark' on <html>) keeps working.
 - Money from the API is a string: format with lib/format.ts, never float math. Dates are "YYYY-MM-DD": never new Date("YYYY-MM-DD").
+- Money is always shown in full (e.g. $2,750,000.00), never shortened with K or M.
 - Every list handles loading, empty and error states. Every form shows backend errors (message can be a string or an array).
 - After each step: run npm run build, npm run lint and npm test, fix errors, list changed files, give a short browser test checklist, then stop.
 - Commands for the user: Windows PowerShell, shortest form, one short line under each command saying what it does.
