@@ -2,7 +2,7 @@ import { useNavigate } from "react-router";
 import { Card, CardHeader } from "@/components/molecules";
 import { BarChart, StackedBar, type StackedBarSegment } from "@/components/organisms";
 import { errorText } from "@/lib/api";
-import { centsToAmount, formatCompactCurrency, formatCurrency, formatMonth } from "@/lib/format";
+import { centsToAmount, formatCurrency, formatCurrencyTick, formatMonth } from "@/lib/format";
 import { plural, unitStatusLabels } from "@/lib/labels";
 import type { Section } from "@/features/dashboard/hooks";
 import { shortMonth, type BilledPoint, type UnitCounts } from "@/features/dashboard/stats";
@@ -13,9 +13,9 @@ function chartState<T>(s: Section<T>, isEmpty: (data: T) => boolean) {
   return s.error ? "error" : s.isPending ? "loading" : isEmpty(s.data as T) ? "empty" : "ideal";
 }
 
-/** Cents -> "$1,200.00" / "$1.2K", through lib/format (no float sums). */
+/** Cents -> "$1,200.00", and whole dollars on the axis ("$1,200"), through lib/format (no float sums). */
 const money = (cents: number) => formatCurrency(centsToAmount(cents));
-const moneyTick = (cents: number) => formatCompactCurrency(centsToAmount(cents));
+const moneyTick = (cents: number) => formatCurrencyTick(centsToAmount(cents));
 
 /** Billed (grey, 4.95:1 light / 3.55:1 dark on the card) vs Collected (green), last 6 months. */
 export function BilledCollectedChart({ billed }: { billed: Section<BilledPoint[]> }) {

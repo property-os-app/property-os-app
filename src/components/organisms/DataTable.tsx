@@ -43,6 +43,11 @@ export interface DataTableProps<Row> {
   sort?: SortState;
   onSortChange?: (sort: SortState) => void;
   density?: "default" | "compact";
+  /**
+   * The table always fits its box: no sideways scroll box. Give the text columns `className: "w-1/2 max-w-0"` and truncate
+   * inside the cell (full text in `title`), so they share what the other columns leave.
+   */
+  fit?: boolean;
   /** Sticky bottom totals row. */
   totals?: React.ReactNode[];
   /** Five states. */
@@ -59,7 +64,7 @@ export interface DataTableProps<Row> {
  * Default sort should be by urgency (overdue first, soonest expiry first, emergency first), decided by the caller.
  */
 export function DataTable<Row>({
-  columns, rows, rowKey, onRowClick, rowClickable, rowStrip, selected, onSelectedChange, bulkActions, sort, onSortChange, density = "default",
+  columns, rows, rowKey, onRowClick, rowClickable, rowStrip, selected, onSelectedChange, bulkActions, sort, onSortChange, density = "default", fit = false,
   totals, state = "ideal", empty, error, footer, className, caption,
 }: DataTableProps<Row>) {
   const selectable = Boolean(selected && onSelectedChange);
@@ -92,7 +97,7 @@ export function DataTable<Row>({
         </div>
       )}
       {/* relative: screen-reader-only labels (absolute) inside the table use this box, so they scroll with it instead of widening the page. */}
-      <div className="relative overflow-x-auto">
+      <div className={cn("relative", !fit && "overflow-x-auto")}>
         <table className="w-full border-collapse text-body">
           {caption && <caption className="sr-only">{caption}</caption>}
           <thead>
@@ -131,8 +136,8 @@ export function DataTable<Row>({
                 <tr key={i} className={rowH}>
                   {selectable && <td className="border-b border-border-subtle px-4"><Skeleton className="size-[18px]" /></td>}
                   {columns.map((c) => (
-                    <td key={c.key} className={cn("border-b border-border-subtle px-4", wide(c))}>
-                      <Skeleton className={cn("h-3", c.align === "right" ? "ml-auto w-16" : "w-28")} />
+                    <td key={c.key} className={cn("border-b border-border-subtle px-4", wide(c), fit && c.className)}>
+                      <Skeleton className={cn("h-3", fit && "max-w-full", c.align === "right" ? "ml-auto w-16" : "w-28")} />
                     </td>
                   ))}
                 </tr>

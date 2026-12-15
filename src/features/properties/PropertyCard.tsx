@@ -1,10 +1,10 @@
 import { useState, type ReactNode } from "react";
 import { Building2 } from "lucide-react";
 import { Link } from "react-router";
-import { Avatar, Badge, Bar, Caption, H3, Num, Overline, Skeleton, Small } from "@/components/atoms";
+import { Avatar, Badge, Bar, Caption, FitNumber, H3, Num, Overline, Skeleton, Small } from "@/components/atoms";
 import { Card } from "@/components/molecules";
 import { cn } from "@/lib/cn";
-import { centsToAmount, formatCompactCurrency, formatPercent } from "@/lib/format";
+import { centsToAmount, formatCurrency, formatPercent } from "@/lib/format";
 import { propertyTypeLabels } from "@/lib/labels";
 import type { PropertyPageState } from "@/features/properties/PropertyDetailPage";
 import { formatAddress, propertyStatus, type UnitCounts } from "@/features/properties/stats";
@@ -65,7 +65,7 @@ function Stat({ label, value, className }: { label: string; value: ReactNode; cl
   return (
     <div className="flex min-w-0 flex-col gap-1">
       <Overline>{label}</Overline>
-      <Num className={cn("text-h3 font-bold text-text-primary", className)}>{value}</Num>
+      <Num className={cn("text-h3 font-bold text-text-primary", className)}>{typeof value === "string" ? <FitNumber>{value}</FitNumber> : value}</Num>
     </div>
   );
 }
@@ -90,17 +90,20 @@ export function PropertyCard({ row }: { row: PropertyRow }) {
             </div>
             <Badge tone={status.tone}>{status.label}</Badge>
           </div>
-          <div className="grid grid-cols-4 gap-3">
-            <Stat label="Units" value={property.unitCount} />
-            <Stat label="Occupancy" value={formatPercent(occupancy)} />
-            <Stat label="Monthly rent" value={formatCompactCurrency(centsToAmount(rentCents))} className="text-success" />
-            <Stat label="Vacant" value={counts.VACANT} />
+          {/* One row of 4; 2 by 2 in a narrow card, so the full rent keeps a readable size. */}
+          <div className="@container">
+            <div className="grid grid-cols-2 gap-3 @[18rem]:grid-cols-[auto_auto_minmax(0,1fr)_auto]">
+              <Stat label="Units" value={property.unitCount} />
+              <Stat label="Occupancy" value={formatPercent(occupancy)} />
+              <Stat label="Monthly rent" value={formatCurrency(centsToAmount(rentCents))} className="text-success" />
+              <Stat label="Vacant" value={counts.VACANT} />
+            </div>
           </div>
           <Bar value={occupancy ?? 0} />
           <div className="flex items-center justify-between gap-3">
             <ManagerLine managers={property.managers} />
             <Small className="shrink-0">
-              Value <Num className="font-semibold text-text-primary">{formatCompactCurrency(property.propertyValue)}</Num>
+              Value <Num className="font-semibold text-text-primary">{formatCurrency(property.propertyValue)}</Num>
             </Small>
           </div>
         </div>

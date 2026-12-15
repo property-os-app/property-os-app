@@ -22,7 +22,7 @@ const renderLink: KpiCardProps["renderLink"] = (href, props) => <Link to={href} 
 
 /**
  * "/": the home page. Greeting + scope description, the rent collection card, 4 KPIs, then the design's
- * 8/4 grid (billed vs collected, at-risk leases, overdue rent, expirations | needs attention, units by status).
+ * 8/4 grid (billed vs collected, not renewed, overdue rent, expirations | needs attention, units by status).
  * Every number comes from useDashboardStats (sidebar scope, current UTC month); each section loads and fails on its own,
  * except when the properties / units header fails or every section fails: then one page-level error with Retry.
  */
@@ -106,16 +106,15 @@ export function DashboardPage() {
         </KpiRow>
       )}
 
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-        <div className="flex min-w-0 flex-col gap-6 lg:col-span-8">
+      <div className="grid grid-cols-1 gap-6 xl:grid-cols-12">
+        <div className="flex min-w-0 flex-col gap-6 xl:col-span-8">
           <BilledCollectedChart billed={stats.billed} />
-          <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
-            <AtRiskLeasesTable atRisk={stats.atRisk} />
-            <OverdueRentTable overdue={stats.overdue} />
-          </div>
+          {/* Stacked, not side by side: half of this column is too narrow for three columns with full amounts. */}
+          <AtRiskLeasesTable atRisk={stats.atRisk} />
+          <OverdueRentTable overdue={stats.overdue} />
           <ExpirationsChart expirations={stats.expirations} />
         </div>
-        <div className="flex min-w-0 flex-col gap-6 lg:col-span-4">
+        <div className="flex min-w-0 flex-col gap-6 xl:col-span-4">
           <NeedsAttention attention={stats.attention} />
           <UnitsByStatusChart unitStatus={stats.unitStatus} />
         </div>

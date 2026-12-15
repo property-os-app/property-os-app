@@ -5,7 +5,7 @@ import { Badge, Button, Checkbox, Dash, Select, Skeleton } from "@/components/at
 import { FormField, KpiCard, SearchInput, SegmentedControl } from "@/components/molecules";
 import { KpiRow, PageHeader, Pagination, Toolbar } from "@/components/organisms";
 import { errorText } from "@/lib/api";
-import { centsToAmount, formatCompactCurrency } from "@/lib/format";
+import { centsToAmount, formatCurrency } from "@/lib/format";
 import { plural, signatureStatusLabels, unitLabel } from "@/lib/labels";
 import { useClientTable, type SortColumn } from "@/lib/useClientTable";
 import { useIsMobile } from "@/lib/useIsMobile";
@@ -265,7 +265,7 @@ function LeasesList() {
         <KpiCard label="Past end date" tone="danger" value={kpi(kpis.pastEnd.length)} note={ready ? pastEndNote(kpis.pastEnd) : undefined} />
         <KpiCard
           label="Monthly rent"
-          value={kpi(formatCompactCurrency(centsToAmount(kpis.rentCents)))}
+          value={kpi(formatCurrency(centsToAmount(kpis.rentCents)))}
           delta={ready ? { direction: "flat", label: "/ mo" } : undefined}
         />
       </KpiRow>

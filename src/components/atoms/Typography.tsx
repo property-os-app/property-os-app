@@ -40,3 +40,23 @@ export function Num({ className, ...props }: React.HTMLAttributes<HTMLSpanElemen
 export function Dash({ className }: { className?: string }) {
   return <span className={cn("text-text-muted", className)}>-</span>;
 }
+
+/** Width of a bold tabular number in em: digits and "$" are wide, separators narrow (a little generous, so it never touches the edge). */
+function numberWidthEm(text: string): number {
+  return Array.from(text).reduce((sum, ch) => sum + (/[.,\s]/.test(ch) ? 0.32 : /[-–]/.test(ch) ? 0.5 : /%/.test(ch) ? 0.95 : 0.67), 0);
+}
+
+/**
+ * A big number on one line that always fits its box: the parent's font size, or smaller when the box is too narrow
+ * ("$2,750,000.00" in a phone tile). Never cut off. Put it in a block or flex item with a width; text that isn't a number is left alone.
+ */
+export function FitNumber({ children }: { children: string }) {
+  if (!/^[-–+$\d.,%\s]+$/.test(children)) return <>{children}</>;
+  return (
+    <span className="block w-full min-w-0 @container">
+      <span className="block whitespace-nowrap" style={{ fontSize: `min(1em, calc(100cqi / ${numberWidthEm(children).toFixed(2)}))` }}>
+        {children}
+      </span>
+    </span>
+  );
+}

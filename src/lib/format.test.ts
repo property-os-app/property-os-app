@@ -9,8 +9,7 @@ import {
   dayInMonth,
   daysSince,
   daysUntil,
-  formatCompactCurrency,
-  formatCurrencyShort,
+  formatCurrencyTick,
   formatCurrency,
   formatDate,
   formatMonth,
@@ -128,48 +127,15 @@ describe("formatCurrency", () => {
   });
 });
 
-describe("formatCurrencyShort", () => {
+describe("formatCurrencyTick", () => {
   it("drops .00 and keeps real cents, with no float math", () => {
-    expect(formatCurrencyShort("2000.00")).toBe("$2,000");
-    expect(formatCurrencyShort("2150.50")).toBe("$2,150.50");
-    expect(formatCurrencyShort("0.10")).toBe("$0.10");
-    expect(formatCurrencyShort("0.00")).toBe("$0");
-    expect(formatCurrencyShort("-150.00")).toBe("-$150");
-    expect(formatCurrencyShort("1234567.89")).toBe("$1,234,567.89");
-    expect(formatCurrencyShort(null)).toBe("-");
-  });
-});
-
-describe("formatCompactCurrency", () => {
-  it.each([
-    ["128400.00", "$128.4K"],
-    ["24600000.00", "$24.6M"],
-    ["999.00", "$999"],
-    ["1000.00", "$1.0K"],
-    ["-2500.00", "-$2.5K"],
-    ["12.40", "$12"],
-  ])("%s -> %s", (input, out) => {
-    expect(formatCompactCurrency(input)).toBe(out);
-  });
-
-  it("moves to the next unit when rounding reaches it", () => {
-    expect(formatCompactCurrency("999.50")).toBe("$1.0K");
-    expect(formatCompactCurrency("999950.00")).toBe("$1.0M");
-    expect(formatCompactCurrency("999999.99")).toBe("$1.0M");
-    expect(formatCompactCurrency("-999999.99")).toBe("-$1.0M");
-    expect(formatCompactCurrency("999949.99")).toBe("$999.9K");
-  });
-
-  it("drops the minus when the value rounds to $0", () => {
-    expect(formatCompactCurrency("-0.40")).toBe("$0");
-    expect(formatCompactCurrency("-0.01")).toBe("$0");
-    expect(formatCompactCurrency("0.00")).toBe("$0");
-    expect(formatCompactCurrency("-0.50")).toBe("-$1");
-  });
-
-  it("shows a dash for empty or invalid values", () => {
-    expect(formatCompactCurrency(null)).toBe("-");
-    expect(formatCompactCurrency("x")).toBe("-");
+    expect(formatCurrencyTick("2000.00")).toBe("$2,000");
+    expect(formatCurrencyTick("2150.50")).toBe("$2,150.50");
+    expect(formatCurrencyTick("0.10")).toBe("$0.10");
+    expect(formatCurrencyTick("0.00")).toBe("$0");
+    expect(formatCurrencyTick("-150.00")).toBe("-$150");
+    expect(formatCurrencyTick("1234567.89")).toBe("$1,234,567.89");
+    expect(formatCurrencyTick(null)).toBe("-");
   });
 });
 

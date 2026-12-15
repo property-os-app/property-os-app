@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { Dash, Skeleton } from "@/components/atoms";
 import { KpiCard } from "@/components/molecules";
-import { formatCompactCurrency, formatCurrency, formatPercent } from "@/lib/format";
+import { formatCurrency, formatPercent } from "@/lib/format";
 import { plural } from "@/lib/labels";
 import { RentRollKpiRow } from "@/features/rent-roll/RentRollHeader";
 import { refundedText } from "@/features/rent-roll/stats";
@@ -30,12 +30,12 @@ export function YearSummary({ data, year, isError, onShow }: YearSummaryProps) {
       <KpiCard
         label={`Collected in ${year}`}
         tone="success"
-        value={kpi(<span title={data ? formatCurrency(data.totals.totalPaid) : undefined}>{formatCompactCurrency(data?.totals.totalPaid)}</span>)}
+        value={kpi(formatCurrency(data?.totals.totalPaid))}
         delta={pct !== null ? { direction: "up", label: formatPercent(pct) } : undefined}
         note={
           data ? (
             <>
-              {pct === null ? "Nothing charged yet" : `of ${formatCompactCurrency(data.totals.totalCharged)} charged`}
+              {pct === null ? "Nothing charged yet" : `of ${formatCurrency(data.totals.totalCharged)} charged`}
               {refundedText(data.totals.totalRefunded) && <span className="block">{refundedText(data.totals.totalRefunded)}</span>}
             </>
           ) : undefined

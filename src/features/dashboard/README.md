@@ -21,13 +21,14 @@ Pure functions; only `hooks.ts` calls them.
 - `AttentionItem`, `AttentionAction`, `attentionItems({ roll, leases })`: overdue ("{amount} owed by overdue leases."), past end, ending within 30 days, drafts (in that order). No "not billed" item: rent bills automatically.
 
 ## DashboardPage.tsx
-- `DashboardPage`: header with the greeting and the description only (no actions), rent collection card, 4 KPI cards (router links; Overdue tenants says "{amount} owed by overdue leases"), the 8/4 grid. With no properties: only the header and `NoProperties` (owner: Add property via `useAddPropertyFlow`). When the header (properties, units) fails, or every section fails (backend down), one page-level InlineError with a Retry for all failed sections instead of one per section.
+- `DashboardPage`: header with the greeting and the description only (no actions), rent collection card, 4 KPI cards (router links; Overdue tenants says "{amount} owed by overdue leases"), the 8/4 grid (from `xl`; one column below), with the two tables stacked in the wide column. With no properties: only the header and `NoProperties` (owner: Add property via `useAddPropertyFlow`). When the header (properties, units) fails, or every section fails (backend down), one page-level InlineError with a Retry for all failed sections instead of one per section.
 
 ## RentCollectionCard.tsx
 - `RentCollectionCard`: Total due, Collected, Outstanding (HeroStatCard), the collection bar; nothing billed: empty bar and "Nothing billed for {Month} yet. Rent bills automatically before each due date." (no button). "Open Rent Roll" is a router link. Collected shows `collectedNote` under "{n} paid in full".
 
 ## DashboardTables.tsx
-- `AtRiskLeasesTable`: tenant, unit, Expires badge; row opens the lease page ("← Dashboard"). On phones flat cards in the same card, same link and state.
+Both desktop tables use `DataTable fit`: no sideways scroll, every column visible, long tenant and unit text cut with "…" (full text on hover).
+- `AtRiskLeasesTable`: the "Not renewed" card: tenant, unit, Expires badge; row opens the lease page ("← Dashboard"). On phones flat cards in the same card, same link and state.
 - `OverdueRentTable`: tenant, unit, balance + days overdue; row opens the lease page, Ledger tab. On phones flat cards (Overdue badge, red strip, Balance + days overdue), same link and state.
 
 ## NeedsAttention.tsx

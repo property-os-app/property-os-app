@@ -12,7 +12,7 @@ export interface MonthCellProps {
 }
 
 /**
- * One month in the yearly table: the amount paid in short money ("$2,000"; vacant / reserved months are stripes, future
+ * One month in the yearly table: the amount paid in full ("$2,000.00"; vacant / reserved months are stripes, future
  * months empty, a Dash outside a lease), an alert icon on OVERDUE. The background comes from `monthCellClass` (SpreadsheetTable
  * `cellClassName`). The tooltip and screen-reader text carry the exact amounts and the month's tenant, so status is never
  * told by colour alone. Not clickable on its own: the row opens the current lease.

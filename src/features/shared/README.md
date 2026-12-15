@@ -8,7 +8,7 @@ Pieces of the detail pages (`/properties/:id`, `/leases/:id`, `/tenants/:id`, `/
 
 - `BackBreadcrumb({ parent, current, backInHistory })`: one line on top of a detail page, "[←] Parent › Current [✕]". The arrow (aria-label "Back to {Parent}", 44px on phones), the Parent crumb, the ✕ at the right end (aria-label and tooltip "Close", 44px on phones, 32px from md) and Esc (`useEscapeClose`) go to the same place: back in history when `backInHistory` and there is an in-app entry (keeps the list's month, filters and search), else `parent.to`. The crumb is a real link (ctrl / middle click opens a new tab). Never wraps: Parent shortens with an ellipsis, Current stays whole (`aria-current="page"`). `Crumb`: `{ label, to }`.
 - `Crumb`: one breadcrumb link (`label`, `to`).
-- `Tile({ label, value, note, loading, className })`: KPI tile inside the header card; skeleton while `loading`.
+- `Tile({ label, value, note, loading, className })`: KPI tile inside the header card; a string number shrinks to fit (`FitNumber`); skeleton while `loading`.
 - `PageSkeleton({ top, tiles })`: the header card placeholder while a tenant or unit loads.
 
 ## detailNav.ts

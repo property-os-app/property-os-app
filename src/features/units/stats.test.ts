@@ -24,10 +24,10 @@ describe("units without a rent or floor area", () => {
   });
 
   it("vacantListedText sums the known rents and counts the others", () => {
-    expect(vacantListedText([unit(), unit({ monthlyRent: "550.00" })])).toBe("$2.0K / mo listed");
-    expect(vacantListedText([unit(), unit({ monthlyRent: null }), unit({ monthlyRent: null })])).toBe("$1.5K / mo listed · 2 not set");
+    expect(vacantListedText([unit(), unit({ monthlyRent: "550.00" })])).toBe("$2,000.00 / mo listed");
+    expect(vacantListedText([unit(), unit({ monthlyRent: null }), unit({ monthlyRent: null })])).toBe("$1,450.00 / mo listed · 2 not set");
     expect(vacantListedText([unit({ monthlyRent: null })])).toBe("1 not set");
-    expect(vacantListedText([unit({ monthlyRent: "0.00" })])).toBe("$0 / mo listed");
-    expect(vacantListedText([unit({ status: "OCCUPIED", monthlyRent: null })])).toBe("$0 / mo listed");
+    expect(vacantListedText([unit({ monthlyRent: "0.00" })])).toBe("$0.00 / mo listed");
+    expect(vacantListedText([unit({ status: "OCCUPIED", monthlyRent: null })])).toBe("$0.00 / mo listed");
   });
 });

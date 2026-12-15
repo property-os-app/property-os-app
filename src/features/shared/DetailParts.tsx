@@ -1,7 +1,7 @@
 import type { MouseEvent, ReactNode } from "react";
 import { Link, useNavigate } from "react-router";
 import { ArrowLeft, ChevronRight, X } from "lucide-react";
-import { Button, Caption, Num, Overline, Skeleton } from "@/components/atoms";
+import { Button, Caption, FitNumber, Num, Overline, Skeleton } from "@/components/atoms";
 import { Card } from "@/components/molecules";
 import { cn } from "@/lib/cn";
 import { useGoBack } from "@/features/shared/detailNav";
@@ -75,9 +75,9 @@ export function BackBreadcrumb({ parent, current, backInHistory }: { parent: Cru
 /** Small KPI tile inside a detail page's header card: Overline label, big tabular value, Caption note. */
 export function Tile({ label, value, note, loading, className }: { label: string; value: ReactNode; note: ReactNode; loading: boolean; className?: string }) {
   return (
-    <div className="flex flex-col gap-1 rounded-control border border-border-subtle p-4">
+    <div className="flex min-w-0 flex-col gap-1 rounded-control border border-border-subtle p-4">
       <Overline>{label}</Overline>
-      {loading ? <Skeleton className="h-7 w-20" /> : <Num className={cn("text-h2 font-bold text-text-primary", className)}>{value}</Num>}
+      {loading ? <Skeleton className="h-7 w-20" /> : <Num className={cn("text-h2 font-bold text-text-primary", className)}>{typeof value === "string" ? <FitNumber>{value}</FitNumber> : value}</Num>}
       <Caption>{loading ? " " : note}</Caption>
     </div>
   );

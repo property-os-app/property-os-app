@@ -5,7 +5,7 @@ import { Badge, Bar, Dash, Num } from "@/components/atoms";
 import { SpreadsheetTable, type SheetColumn } from "@/components/organisms";
 import { cn } from "@/lib/cn";
 import { groupAccent, type AccentOrder } from "@/lib/groupAccent";
-import { formatCurrency, formatCurrencyShort, formatDate, formatMonth, toCents } from "@/lib/format";
+import { formatCurrency, formatDate, formatMonth, toCents } from "@/lib/format";
 import { plural, unitLabel } from "@/lib/labels";
 import { linkFocus } from "@/features/shared/linkClass";
 import { MonthCell } from "@/features/rent-roll/MonthCell";
@@ -47,26 +47,26 @@ type YearColumn = SheetColumn<RentRollYearRow> & {
   optional?: YearOptionalColumn;
 };
 
-/** Short money ("$2,950"), the exact amount as a tooltip; a Dash when empty. */
-const money = (value: string | null | undefined) => (value ? <Num title={formatCurrency(value)}>{formatCurrencyShort(value)}</Num> : <Dash />);
+/** Money in full ("$2,950.00"); a Dash when empty. */
+const money = (value: string | null | undefined) => (value ? <Num>{formatCurrency(value)}</Num> : <Dash />);
 
 /**
- * Subtotal and total rows: the paid amount in short money; a small muted "of $charged" under it only when less than
- * charged was paid. The exact amounts are in the tooltip.
+ * Subtotal and total rows: the paid amount; a small muted "of $charged" under it only when less than
+ * charged was paid. The tooltip names both.
  */
 function paidOfCharged(paid: string, charged: string) {
   const short = toCents(paid) < toCents(charged);
   return (
     <span className="inline-flex flex-col items-end py-1 text-small leading-tight [font-weight:inherit]" title={`Paid ${formatCurrency(paid)} of ${formatCurrency(charged)}`}>
-      <Num>{formatCurrencyShort(paid)}</Num>
-      {short && <span className="text-overline font-normal normal-case tracking-tight text-text-secondary">of {formatCurrencyShort(charged)}</span>}
+      <Num>{formatCurrency(paid)}</Num>
+      {short && <span className="text-overline font-normal normal-case tracking-tight text-text-secondary">of {formatCurrency(charged)}</span>}
     </span>
   );
 }
 
 /**
  * The Total paid column, in rows, subtotals and the grand total: the paid amount, under it a thin bar and the % of charged
- * (tone by how much is missing; nothing when nothing was charged). The exact amounts are in the tooltip and for screen readers.
+ * (tone by how much is missing; nothing when nothing was charged). Paid and charged are in the tooltip and for screen readers.
  */
 function TotalPaid({ paid, charged, refunded, year }: { paid: string; charged: string; refunded: string; year: number }) {
   const pct = collectedPercent(paid, charged);
@@ -75,7 +75,7 @@ function TotalPaid({ paid, charged, refunded, year }: { paid: string; charged: s
   return (
     <>
       <span aria-hidden className="inline-flex flex-col items-end gap-0.5 py-1" title={pct === null ? text : `${text} (${pct}%)`}>
-        <Num>{formatCurrencyShort(paid)}</Num>
+        <Num>{formatCurrency(paid)}</Num>
         {pct !== null && (
           <span className="flex items-center gap-1.5 text-caption font-normal text-text-secondary">
             <Bar value={pct} tone={collectedTone(pct)} className="h-1 w-9" />
@@ -99,14 +99,14 @@ function propertyBand(g: PropertyGroup) {
     <span className="flex flex-wrap items-baseline gap-x-3">
       <span className="text-body font-bold text-text-primary">{g.property.name}</span>
       <span className="text-small font-normal text-text-secondary">
-        {groupCountText(g.rows)} · Collected {formatCurrencyShort(g.totals.totalPaid)} of {formatCurrencyShort(g.totals.totalCharged)}
+        {groupCountText(g.rows)} · Collected {formatCurrency(g.totals.totalPaid)} of {formatCurrency(g.totals.totalCharged)}
         {pct !== null && ` · ${pct}%`}
       </span>
     </span>
   );
 }
 
-/** px. With the months' minimum they keep the whole year in view at 1440 (menu expanded) and 1280 (menu collapsed). */
+/** Minimums in px. Columns grow to fit their full amounts (never shortened), so the year can scroll sideways. */
 const FIRST_WIDTH = 176;
 const RENT_WIDTH = 60;
 const TOTAL_WIDTH = 96;
@@ -137,11 +137,11 @@ export interface YearTableProps {
 
 /**
  * The yearly grid on desktop (SpreadsheetTable), one row per unit or, By tenant, per lease (months outside it a muted "-"):
- * tenant and unit with the renewal alert badge (sticky left), rent, optional lease columns, Jan–Dec (short paid amounts;
+ * tenant and unit with the renewal alert badge (sticky left), rent, optional lease columns, Jan–Dec (paid amounts;
  * colour only on problems; vacant striped; the current month tagged "Now", outlined and scrolled into view on load; thin
  * lines after Mar, Jun, Sep), Total paid with the collected bar and % (pinned right), optional late fees / vacancy / days to
  * end / renewal. The months share the width the other columns leave; it only scrolls sideways when their minimum doesn't
- * fit. All money is short, exact in the tooltip. Property bands carry the API's collected totals; subtotal rows and the
+ * fit. All money is in full. Property bands carry the API's collected totals; subtotal rows and the
  * sticky grand total come from the API.
  * The page is the only vertical scroller (pageScroll): the header and total row stay in view, the sideways scrollbar sticks to the bottom.
  * With `fill` (full screen) it scrolls in its own box instead.

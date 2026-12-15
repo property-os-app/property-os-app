@@ -5,7 +5,7 @@ import { Button, Dash, Select, Skeleton } from "@/components/atoms";
 import { Card, EmptyState, FilterChip, FormField, InlineError, KpiCard, SearchInput } from "@/components/molecules";
 import { CardGrid, KpiRow, PageHeader, Pagination, Toolbar } from "@/components/organisms";
 import { errorText } from "@/lib/api";
-import { centsToAmount, formatCompactCurrency, formatPercent } from "@/lib/format";
+import { centsToAmount, formatCurrency, formatPercent } from "@/lib/format";
 import { plural } from "@/lib/labels";
 import { useClientTable, type SortColumn } from "@/lib/useClientTable";
 import { useIsMobile } from "@/lib/useIsMobile";
@@ -213,7 +213,7 @@ export function TenantsPage() {
           label="Outstanding balances"
           tone="danger"
           value={kpi(owed.count)}
-          delta={ready ? { direction: "down", label: formatCompactCurrency(centsToAmount(owed.totalCents)) } : undefined}
+          delta={ready ? { direction: "down", label: formatCurrency(centsToAmount(owed.totalCents)) } : undefined}
           note={ready ? "total" : undefined}
         />
         <KpiCard label="Recent move-outs" value={kpi(movedOut)} note={ready ? "last 30 days" : undefined} />

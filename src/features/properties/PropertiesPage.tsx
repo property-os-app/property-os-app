@@ -4,7 +4,7 @@ import { Button, Dash, Select, Skeleton } from "@/components/atoms";
 import { Card, EmptyState, FormField, InlineError, KpiCard, SearchInput } from "@/components/molecules";
 import { CardGrid, KpiRow, PageHeader, Pagination, Toolbar } from "@/components/organisms";
 import { errorText } from "@/lib/api";
-import { centsToAmount, formatCompactCurrency, formatPercent } from "@/lib/format";
+import { centsToAmount, formatCurrency, formatPercent } from "@/lib/format";
 import { labelOptions, plural, propertyTypeLabels } from "@/lib/labels";
 import { useClientTable, type SortColumn } from "@/lib/useClientTable";
 import { useIsMobile } from "@/lib/useIsMobile";
@@ -192,7 +192,7 @@ export function PropertiesPage() {
         />
         <KpiCard
           label="Portfolio value"
-          value={kpi(formatCompactCurrency(centsToAmount(totalValueCents)))}
+          value={kpi(formatCurrency(centsToAmount(totalValueCents)))}
           note={ready ? "Total property value" : undefined}
         />
       </KpiRow>
