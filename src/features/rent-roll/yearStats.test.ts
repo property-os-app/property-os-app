@@ -3,6 +3,12 @@ import {
   CELL_STATUSES,
   cellDescription,
   cellDisplay,
+  cellDueDate,
+  isShortPaid,
+  legendLabel,
+  owedOf,
+  owedText,
+  paidOfChargedText,
   cellTenants,
   collectedLabel,
   collectedPercent,
@@ -162,14 +168,15 @@ describe("cell status → tone and label", () => {
     }
     expect(cellTone.PAID.cell).toContain("bg-success-soft");
     expect(cellTone.PARTIAL.cell).toContain("bg-warning-soft");
-    expect(cellTone.UNPAID.cell).toContain("bg-danger-soft");
+    expect(cellTone.UNPAID.cell).toBe(cellTone.PARTIAL.cell);
     expect(cellTone.OVERDUE.cell).toContain("text-danger");
     expect(cellTone.VACANT.cell).toContain("text-text-muted");
     expect(cellStatusLabels.NOT_BILLED).toBe("Not billed");
   });
 
-  it("keeps the legend to Paid, Partial, Unpaid, Overdue and Vacant; not billed / future / outside lease are plain cells", () => {
-    expect(LEGEND_STATUSES).toEqual(["PAID", "PARTIAL", "UNPAID", "OVERDUE", "VACANT"]);
+  it("keeps the legend to Paid, Due, Overdue and Vacant; not billed / future / outside lease are plain cells", () => {
+    expect(LEGEND_STATUSES).toEqual(["PAID", "UNPAID", "OVERDUE", "VACANT"]);
+    expect(LEGEND_STATUSES.map(legendLabel)).toEqual(["Paid", "Owes, not overdue", "Owes, overdue", "Vacant"]);
     for (const s of ["NOT_BILLED", "FUTURE", "OUTSIDE_LEASE"] as const) expect(cellTone[s].cell).toBe("text-text-muted");
   });
 
@@ -179,10 +186,10 @@ describe("cell status → tone and label", () => {
 });
 
 describe("cellDisplay", () => {
-  it("shows the paid amount in full on money statuses, even $0", () => {
-    expect(cellDisplay(cell("2026-10", "PARTIAL", "1000.00", "2850.00", "1850.00"))).toBe("$1,000.00");
-    expect(cellDisplay(cell("2026-10", "PARTIAL", "2150.50", "2850.00", "699.50"))).toBe("$2,150.50");
-    expect(cellDisplay(cell("2026-10", "UNPAID", "0.00", "2850.00", "2850.00"))).toBe("$0.00");
+  it("leads with what is owed on months not fully paid", () => {
+    expect(cellDisplay(cell("2026-10", "PARTIAL", "1000.00", "2850.00", "1850.00"))).toBe("Owes $1,850.00");
+    expect(cellDisplay(cell("2026-10", "PARTIAL", "2150.50", "2850.00", "699.50"))).toBe("Owes $699.50");
+    expect(cellDisplay(cell("2026-10", "UNPAID", "0.00", "2850.00", "2850.00"))).toBe("Owes $2,850.00");
   });
   it("leaves vacant and unpaid future months empty, and a dash outside a lease", () => {
     expect(cellDisplay(cell("2026-05", "VACANT"))).toBe("");
@@ -193,13 +200,68 @@ describe("cellDisplay", () => {
   });
 });
 
+describe("a month's paid of charged", () => {
+  const dec = (status: RentRollYearCellStatus, paid: string) => cell("2026-12", status, paid, "1900.00", "0.00", ["l1"]);
+  const red = cellTone.OVERDUE.cell;
+
+  it.each([
+    ["nothing paid, overdue", "OVERDUE", "0.00", "Owes $1,900.00", "$0.00 of $1,900.00", "Overdue since Dec 1, 2026 · $1,900.00 owed"],
+    ["partly paid, overdue", "OVERDUE", "867.00", "Owes $1,033.00", "$867.00 of $1,900.00", "Overdue since Dec 1, 2026 · $1,033.00 owed"],
+    ["nothing paid, due", "UNPAID", "0.00", "Owes $1,900.00", "$0.00 of $1,900.00", "Due Dec 1 · $1,900.00 owed"],
+    ["partly paid, due", "PARTIAL", "867.00", "Owes $1,033.00", "$867.00 of $1,900.00", "Due Dec 1 · $1,033.00 owed"],
+  ] as const)("%s", (_name, status, paid, shown, small, owed) => {
+    const c = dec(status, paid);
+    expect(cellDisplay(c)).toBe(shown);
+    expect(paidOfChargedText(c)).toBe(small);
+    expect(owedText(c, "2026-12-01")).toBe(owed);
+    expect(cellDescription(c, { dueDate: "2026-12-01" })).toContain(`Dec 2026 · ${owed} · Charged $1,900.00`);
+    if (status === "OVERDUE") expect(monthCellClass(c)).toBe(red);
+    else expect(monthCellClass(c)).toContain("text-warning");
+  });
+
+  it("fully paid stays just the amount, also when paid in another month", () => {
+    expect(cellDisplay(dec("PAID", "1900.00"))).toBe("$1,900.00");
+    expect(cellDescription(dec("PAID", "1900.00"))).not.toContain("owed");
+    const late = { ...dec("PAID", "0.00"), rentPaid: "1900.00", remaining: "0.00" };
+    expect(isShortPaid(late)).toBe(false);
+    expect(cellDisplay(late)).toBe("$0.00");
+  });
+
+  it("cash that went to older debt doesn't make an overdue month look paid", () => {
+    expect(cellDisplay({ ...dec("OVERDUE", "1900.00"), rentPaid: "0.00", remaining: "1900.00" })).toBe("Owes $1,900.00");
+  });
+
+  it("adds up what is owed per month and for the year, by what's left and not by the cash", () => {
+    const paidLate = { ...dec("PAID", "0.00"), rentPaid: "1900.00", remaining: "0.00" };
+    const months = (c: RentRollYearUnitCell) => MONTHS.map((m) => (m === "2026-12" ? c : cell(m, "PAID", "1900.00", "1900.00")));
+    const owed = owedOf([{ months: months(dec("OVERDUE", "867.10")) }, { months: months(dec("UNPAID", "0.00")) }, { months: months(paidLate) }]);
+    expect(owed.months[11]).toBe("2932.90");
+    expect(owed.months[0]).toBe("0.00");
+    expect(owed.total).toBe("2932.90");
+    expect(owedOf([{ months: months(paidLate) }]).total).toBe("0.00");
+  });
+
+  it("names the due date only in the month of the lease's oldest unpaid charge", () => {
+    const c = dec("OVERDUE", "0.00");
+    const row = makeRow();
+    expect(cellDueDate(row, c, new Map([["l1", "2026-12-01"]]))).toBe("2026-12-01");
+    expect(cellDueDate(row, c, new Map([["l1", "2026-11-01"]]))).toBeNull();
+    expect(cellDueDate(row, c, new Map())).toBeNull();
+    expect(cellDueDate(row, dec("PAID", "1900.00"), new Map([["l1", "2026-12-01"]]))).toBeNull();
+    // A month two leases share: the one owing from before hides the date.
+    const shared = { ...c, leaseIds: ["l1", "l2"] };
+    expect(cellDueDate(row, shared, new Map([["l1", "2026-11-01"], ["l2", "2026-12-05"]]))).toBeNull();
+    expect(cellDueDate(row, shared, new Map([["l1", null], ["l2", "2026-12-05"]]))).toBe("2026-12-05");
+  });
+});
+
 describe("cellDescription", () => {
   it("reads like the design's tooltip", () => {
     expect(cellDescription(cell("2026-10", "PAID", "2850.00", "2850.00"))).toBe(
       "Oct 2026 · Charged $2,850.00 · Rent paid $2,850.00 · Cash received this month $2,850.00 · Paid",
     );
     expect(cellDescription(cell("2026-10", "PARTIAL", "1000.00", "2850.00", "1850.00"))).toBe(
-      "Oct 2026 · Charged $2,850.00 · Rent paid $1,000.00 · Cash received this month $1,000.00 · Remaining $1,850.00 · Balance $1,850.00 · Partial",
+      "Oct 2026 · Due, not overdue · $1,850.00 owed · Charged $2,850.00 · Rent paid $1,000.00 · Cash received this month $1,000.00 · Balance $1,850.00",
     );
   });
   it("a month paid late: rent paid, but no cash that month", () => {
@@ -214,7 +276,7 @@ describe("cellDescription", () => {
   });
   it("an overdue month shows what is left of it", () => {
     expect(cellDescription(cell("2026-10", "OVERDUE", "0.00", "2850.00", "5700.00"))).toBe(
-      "Oct 2026 · Charged $2,850.00 · Rent paid $0.00 · Cash received this month $0.00 · Remaining $2,850.00 · Balance $5,700.00 · Overdue",
+      "Oct 2026 · Overdue · $2,850.00 owed · Charged $2,850.00 · Rent paid $0.00 · Cash received this month $0.00 · Balance $5,700.00",
     );
   });
   it("formats the month without Date math", () => {
@@ -411,7 +473,7 @@ describe("a unit with two leases in the year", () => {
       "Jan 2026 · John Smith · Charged $2,000.00 · Rent paid $2,000.00 · Cash received this month $2,000.00 · Paid",
     );
     expect(cellDescription(apr, { tenants: cellTenants(row, apr) })).toBe(
-      "Apr 2026 · John Smith → Sarah Lee · Charged $4,000.00 · Rent paid $2,000.00 · Cash received this month $2,000.00 · Remaining $2,000.00 · Balance $2,000.00 · Overdue",
+      "Apr 2026 · John Smith → Sarah Lee · Overdue · $2,000.00 owed · Charged $4,000.00 · Rent paid $2,000.00 · Cash received this month $2,000.00 · Balance $2,000.00",
     );
     expect(cellTenants(vacantRow(), vacantRow().months[0]!)).toBe("");
   });

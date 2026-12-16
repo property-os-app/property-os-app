@@ -8,9 +8,10 @@ import { groupAccent, type AccentOrder } from "@/lib/groupAccent";
 import { formatCurrency, formatDate, formatMonth, toCents } from "@/lib/format";
 import { plural, unitLabel } from "@/lib/labels";
 import { linkFocus } from "@/features/shared/linkClass";
-import { MonthCell } from "@/features/rent-roll/MonthCell";
+import { MonthCell, MonthTotal } from "@/features/rent-roll/MonthCell";
 import { NotSet } from "@/features/shared/Missing";
 import {
+  cellDueDate,
   cellTenants,
   collectedLabel,
   collectedPercent,
@@ -22,6 +23,7 @@ import {
   isReservedRow,
   leaseTenantLabel,
   monthCellClass,
+  owedOf,
   renewalAlertLabels,
   renewalAlertTone,
   renewalText,
@@ -35,6 +37,8 @@ import {
   yearLeasePath,
   yearRowKey,
   type PropertyGroup,
+  type UnpaidSince,
+  type YearOwed,
   type YearOptionalColumn,
 } from "@/features/rent-roll/yearStats";
 import { refundedText } from "@/features/rent-roll/stats";
@@ -42,27 +46,13 @@ import type { RentRollYearResponse, RentRollYearRow, RentRollYearRowsBy, RentRol
 
 type YearColumn = SheetColumn<RentRollYearRow> & {
   /** What the subtotal / grand total row shows in this column (nothing when absent). */
-  total?: (t: RentRollYearTotals) => ReactNode;
+  total?: (t: RentRollYearTotals, owed: YearOwed) => ReactNode;
   /** Shown only when picked in the Columns menu. */
   optional?: YearOptionalColumn;
 };
 
 /** Money in full ("$2,950.00"); a Dash when empty. */
 const money = (value: string | null | undefined) => (value ? <Num>{formatCurrency(value)}</Num> : <Dash />);
-
-/**
- * Subtotal and total rows: the paid amount; a small muted "of $charged" under it only when less than
- * charged was paid. The tooltip names both.
- */
-function paidOfCharged(paid: string, charged: string) {
-  const short = toCents(paid) < toCents(charged);
-  return (
-    <span className="inline-flex flex-col items-end py-1 text-small leading-tight [font-weight:inherit]" title={`Paid ${formatCurrency(paid)} of ${formatCurrency(charged)}`}>
-      <Num>{formatCurrency(paid)}</Num>
-      {short && <span className="text-overline font-normal normal-case tracking-tight text-text-secondary">of {formatCurrency(charged)}</span>}
-    </span>
-  );
-}
 
 /**
  * The Total paid column, in rows, subtotals and the grand total: the paid amount, under it a thin bar and the % of charged
@@ -133,6 +123,8 @@ export interface YearTableProps {
   fill?: boolean;
   /** Property order for the band accent colours (`accentOrderOf` the property list), the same on every view. */
   accentOrder?: AccentOrder;
+  /** Each lease's oldest unpaid due date, for "Overdue since …" in the cell tooltips (empty while the leases load). */
+  unpaidSince: UnpaidSince;
 }
 
 /**
@@ -146,7 +138,7 @@ export interface YearTableProps {
  * The page is the only vertical scroller (pageScroll): the header and total row stay in view, the sideways scrollbar sticks to the bottom.
  * With `fill` (full screen) it scrolls in its own box instead.
  */
-export function YearTable({ data, groups, year, rowsBy = "unit", visible, state, empty, error, footer, onOpen, fill = false, accentOrder }: YearTableProps) {
+export function YearTable({ data, groups, year, rowsBy = "unit", visible, state, empty, error, footer, onOpen, fill = false, accentOrder, unpaidSince }: YearTableProps) {
   const months = data?.months ?? Array.from({ length: 12 }, (_, i) => `${year}-${String(i + 1).padStart(2, "0")}`);
   const shown = new Set(visible);
   const nowMonth = months.find((m) => isCurrentMonth(m));
@@ -220,13 +212,13 @@ export function YearTable({ data, groups, year, rowsBy = "unit", visible, state,
           const raw = r.months[i];
           if (!raw) return <Dash />;
           const c = shownCell(r, raw);
-          return <MonthCell cell={c} reserved={isReservedRow(r)} tenants={cellTenants(r, c)} />;
+          return <MonthCell cell={c} reserved={isReservedRow(r)} tenants={cellTenants(r, c)} dueDate={cellDueDate(r, c, unpaidSince)} />;
         },
         cellClassName: (r) => {
           const c = r.months[i];
           return monthCellClass(c && shownCell(r, c), isReservedRow(r));
         },
-        total: (t) => (t.months[i] ? paidOfCharged(t.months[i].paid, t.months[i].charged) : null),
+        total: (t, owed) => (t.months[i] ? <MonthTotal paid={t.months[i].paid} charged={t.months[i].charged} owed={owed.months[i]!} /> : null),
       };
     }),
     {
@@ -282,15 +274,19 @@ export function YearTable({ data, groups, year, rowsBy = "unit", visible, state,
   ];
   const columns = allColumns.filter((c) => !c.optional || shown.has(c.optional));
 
-  const totalsRow = (label: string, t: RentRollYearTotals) => columns.map((c, i) =>
+  const totalsRow = (label: string, t: RentRollYearTotals, rows: readonly RentRollYearRow[]) => {
+    // Every row behind the API's totals, not only the filtered ones.
+    const owed = owedOf(rows);
+    return columns.map((c, i) =>
       i === 0 ? (
         <span className="block max-w-40 truncate" title={label}>
           {label}
         </span>
       ) : (
-        (c.total?.(t) ?? null)
+        (c.total?.(t, owed) ?? null)
       ),
     );
+  };
 
   return (
     <SpreadsheetTable<RentRollYearRow>
@@ -301,7 +297,7 @@ export function YearTable({ data, groups, year, rowsBy = "unit", visible, state,
         label: propertyBand(g),
         accent: groupAccent(g.property.id, accentOrder).color,
         rows: g.rows,
-        subtotal: totalsRow(`${g.property.name} total`, g.totals),
+        subtotal: totalsRow(`${g.property.name} total`, g.totals, data?.rows.filter((r) => r.unit.property.id === g.property.id) ?? []),
       }))}
       rowKey={yearRowKey}
       pageScroll={!fill}
@@ -310,7 +306,7 @@ export function YearTable({ data, groups, year, rowsBy = "unit", visible, state,
       scrollToColumn={nowMonth}
       onRowClick={onOpen}
       rowMuted={(r) => r.kind === "VACANT_UNIT"}
-      totals={data ? totalsRow(`Total ${year}`, data.totals) : undefined}
+      totals={data ? totalsRow(`Total ${year}`, data.totals, data.rows) : undefined}
       state={state}
       empty={empty}
       error={error}

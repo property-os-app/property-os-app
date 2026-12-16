@@ -5,7 +5,7 @@
  */
 import { cancelledText, leaseEndDate } from "@/features/leases/leaseEnd";
 import { statusLabel } from "@/components/molecules/StatusBadge";
-import { currentMonthUTC, EMPTY, formatCurrency, formatDate, isMonth, toCents, todayUTC } from "@/lib/format";
+import { centsToAmount, currentMonthUTC, EMPTY, formatCurrency, formatDate, formatShortDate, isMonth, toCents, todayUTC } from "@/lib/format";
 import type {
   RenewalAlert,
   RentRollYearCell,
@@ -136,8 +136,12 @@ export const cellStatusLabels: Record<RentRollYearCellStatus, string> = {
 /** Every cell status. */
 export const CELL_STATUSES: RentRollYearCellStatus[] = ["PAID", "PARTIAL", "UNPAID", "OVERDUE", "NOT_BILLED", "FUTURE", "VACANT", "OUTSIDE_LEASE"];
 
-/** The legend's statuses ("Reserved" is added by the legend). Not billed, future and outside-lease months are just empty or "-" cells. */
-export const LEGEND_STATUSES: RentRollYearCellStatus[] = ["PAID", "PARTIAL", "UNPAID", "OVERDUE", "VACANT"];
+/** The legend's statuses ("Reserved" is added by the legend). UNPAID stands for PARTIAL too (same tone: due, not overdue yet). Not billed, future and outside-lease months are just empty or "-" cells. */
+export const LEGEND_STATUSES: RentRollYearCellStatus[] = ["PAID", "UNPAID", "OVERDUE", "VACANT"];
+
+/** The legend's words, as the cells say it: "Owes, overdue" (red), "Owes, not overdue" (orange: unpaid or partly paid), else the status label. */
+export const legendLabel = (status: RentRollYearCellStatus): string =>
+  status === "OVERDUE" ? "Owes, overdue" : status === "UNPAID" ? "Owes, not overdue" : cellStatusLabels[status];
 
 /** Light diagonal stripes from theme tokens (works in light and dark): vacant months, and reserved ones in another neutral shade. */
 export const VACANT_STRIPES = "bg-[image:repeating-linear-gradient(135deg,var(--surface-3)_0_5px,transparent_5px_10px)]";
@@ -145,13 +149,13 @@ export const RESERVED_STRIPES = "bg-[image:repeating-linear-gradient(45deg,var(-
 
 /**
  * Status -> theme classes. `cell`: the table cell / strip square (background + text). `swatch`: the legend square.
- * Problems stand out (OVERDUE strongest, with a left marker; UNPAID red; PARTIAL amber); PAID is calm (a very light tint,
+ * Problems stand out: OVERDUE red with a left marker; charged but not overdue yet (UNPAID, PARTIAL) the app's orange "due" tone; PAID is calm (a very light tint,
  * normal text, a stronger tint in dark mode so it stays faintly visible); NOT_BILLED / FUTURE / OUTSIDE_LEASE plain; VACANT striped. Theme tokens only, so light and dark both work.
  */
 export const cellTone: Record<RentRollYearCellStatus, { cell: string; swatch: string }> = {
   PAID: { cell: "bg-success-soft/60 text-text-primary dark:bg-success-soft", swatch: "bg-success-soft border-success/50" },
-  PARTIAL: { cell: "bg-warning-soft text-text-primary", swatch: "bg-warning-soft border-warning" },
-  UNPAID: { cell: "bg-danger-soft text-danger", swatch: "bg-danger-soft border-danger" },
+  PARTIAL: { cell: "bg-warning-soft text-warning", swatch: "bg-warning-soft border-warning" },
+  UNPAID: { cell: "bg-warning-soft text-warning", swatch: "bg-warning-soft border-warning" },
   OVERDUE: { cell: "bg-danger/20 text-danger font-semibold shadow-[inset_3px_0_0_var(--danger)]", swatch: "bg-danger/20 border-danger border-l-4" },
   NOT_BILLED: { cell: "text-text-muted", swatch: "bg-surface-1 border-border-subtle" },
   FUTURE: { cell: "text-text-muted", swatch: "bg-surface-1 border-border-subtle" },
@@ -170,15 +174,78 @@ export function toneOf(cell: RentRollYearCell, reserved = false): { cell: string
 /** Statuses that carry money (the others are "0.00" or not billed). */
 const MONEY_STATUSES = new Set<RentRollYearCellStatus>(["PAID", "PARTIAL", "UNPAID", "OVERDUE"]);
 
+type MonthMoney = Pick<RentRollYearCell, "charged" | "rentPaid">;
+
 /**
- * What a desktop cell shows: the paid amount in full ("$2,000.00"), "" for an empty cell (vacant and
+ * The one "not fully paid" rule, for the year cells, the phone cards and the monthly cards: less than the month's charges has
+ * been paid. By `rentPaid` (what went to this month's charges, whenever it was paid), not the cash received in the month, so
+ * rent paid late or from a credit isn't short, and paid + owed always add up to charged.
+ */
+export function isShortPaid(m: MonthMoney): boolean {
+  return toCents(m.rentPaid) < toCents(m.charged);
+}
+
+/** "$867.00 of $1,900.00": what was paid of the month's charges. */
+export function paidOfChargedText(m: MonthMoney): string {
+  return `${formatCurrency(m.rentPaid)} of ${formatCurrency(m.charged)}`;
+}
+
+/** "Owes $1,900.00": what is left to pay, in cells, subtotals and phone cards. */
+export function owesText(amount: string): string {
+  return `Owes ${formatCurrency(amount)}`;
+}
+
+/** What is still owed of the charges of each of the 12 months, and of the whole year ("0.00" when nothing). */
+export interface YearOwed {
+  months: string[];
+  total: string;
+}
+
+/**
+ * Owed per month and for the year, over the rows given: the sum of the cells' `remaining`, in integer cents. The API's totals only have
+ * the cash received, which can differ from what was paid of a month's charges. Pass every row of the property (or of the
+ * response), not the filtered ones, to match the API's totals.
+ */
+export function owedOf(rows: readonly Pick<RentRollYearRow, "months">[]): YearOwed {
+  const cents = Array.from({ length: 12 }, (_, i) => rows.reduce((sum, r) => sum + toCents(r.months[i]?.remaining ?? "0.00"), 0));
+  const money = (c: number) => centsToAmount(c).toFixed(2);
+  return { months: cents.map(money), total: money(cents.reduce((a, b) => a + b, 0)) };
+}
+
+/** leaseId -> the due date of its oldest unpaid charge (GET /leases `oldestUnpaidDueDate`). */
+export type UnpaidSince = ReadonlyMap<string, string | null>;
+
+/**
+ * The due date to name on a short month, or null when the API doesn't tell it. The year response has no due dates; a lease's
+ * oldest unpaid charge is exact for the month it is due in. Later unpaid months (or a month shared with a lease that owes from
+ * before) get no date rather than a guessed one.
+ */
+export function cellDueDate(row: RentRollYearRow, cell: RentRollYearCell, since: UnpaidSince): string | null {
+  if (!isShortPaid(cell)) return null;
+  const ids = "leaseIds" in cell && Array.isArray(cell.leaseIds) ? (cell.leaseIds as string[]) : row.lease ? [row.lease.id] : [];
+  const oldest = ids
+    .map((id) => since.get(id))
+    .filter((d): d is string => Boolean(d))
+    .sort()[0];
+  return oldest?.startsWith(`${cell.month}-`) ? oldest : null;
+}
+
+/** "Overdue since Dec 1, 2026 · $1,900.00 owed" / "Due Dec 1 · $1,900.00 owed"; without a known date "Overdue · …" / "Due, not overdue · …". */
+export function owedText(cell: RentRollYearCell, dueDate?: string | null): string {
+  const when =
+    cell.status === "OVERDUE" ? (dueDate ? `Overdue since ${formatDate(dueDate)}` : "Overdue") : dueDate ? `Due ${formatShortDate(dueDate)}` : "Due, not overdue";
+  return `${when} · ${formatCurrency(cell.remaining)} owed`;
+}
+
+/**
+ * What a desktop cell shows first: "Owes $1,033.00" when the month isn't fully paid (`isShortPaid`), else the paid amount in full ("$2,000.00"), "" for an empty cell (vacant and
  * reserved months are stripes; future months stay empty unless something was paid), or null (render a Dash: outside the
  * lease, not billed).
  */
 export function cellDisplay(cell: RentRollYearCell): string | null {
   if (cell.status === "VACANT") return "";
   if (cell.status === "OUTSIDE_LEASE") return null;
-  if (MONEY_STATUSES.has(cell.status)) return formatCurrency(cell.paid);
+  if (MONEY_STATUSES.has(cell.status)) return isShortPaid(cell) ? owesText(cell.remaining) : formatCurrency(cell.paid);
   if (toCents(cell.paid) !== 0) return formatCurrency(cell.paid);
   return cell.status === "FUTURE" ? "" : null;
 }
@@ -186,11 +253,12 @@ export function cellDisplay(cell: RentRollYearCell): string | null {
 /**
  * Tooltip and screen-reader text, e.g. "Mar 2026 · John Smith · Charged $2,000.00 · Rent paid $2,000.00 · Cash received
  * this month $0.00 · Paid" (exact amounts). `rentPaid` is what was applied to the month's own charges whenever it was
- * paid; `paid` is the cash received in the month. Remaining and balance only when not zero.
+ * paid; `paid` is the cash received in the month. Balance only when not zero.
+ * A month that isn't fully paid says so first (`owedText`): "Dec 2026 · John Smith · Overdue since Dec 1, 2026 · $1,900.00 owed · Charged …".
  * `tenants`: who the month belongs to ("John Smith → Sarah Lee" when two leases share it; see `cellTenants`).
  * Vacant (or reserved) and outside-lease months name what they are. The status is the month's own (from its ledger cards).
  */
-export function cellDescription(cell: RentRollYearCell, opts: { reserved?: boolean; tenants?: string } = {}): string {
+export function cellDescription(cell: RentRollYearCell, opts: { reserved?: boolean; tenants?: string; dueDate?: string | null } = {}): string {
   const month = shortMonthYear(cell.month);
   const who = opts.tenants ? ` · ${opts.tenants}` : "";
   switch (cell.status) {
@@ -204,9 +272,9 @@ export function cellDescription(cell: RentRollYearCell, opts: { reserved?: boole
       return `${month}${who} · ${cellStatusLabels[cell.status]}${paid}`;
     }
     default: {
-      const remaining = toCents(cell.remaining) > 0 ? ` · Remaining ${formatCurrency(cell.remaining)}` : "";
       const balance = toCents(cell.balance) !== 0 ? ` · Balance ${formatCurrency(cell.balance)}` : "";
-      return `${month}${who} · ${chargedLine(cell)}${remaining}${balance} · ${cellStatusLabels[cell.status]}`;
+      if (isShortPaid(cell)) return `${month}${who} · ${owedText(cell, opts.dueDate)} · ${chargedLine(cell)}${balance}`;
+      return `${month}${who} · ${chargedLine(cell)}${balance} · ${cellStatusLabels[cell.status]}`;
     }
   }
 }

@@ -13,6 +13,7 @@ import {
 import { paymentFrequencyLabels, plural, unitLabel } from "@/lib/labels";
 import { balanceTone, firstRentDate, type BalanceTone } from "@/features/leases/stats";
 import { billOnDate } from "@/features/settings/billing";
+import { isShortPaid, paidOfChargedText } from "@/features/rent-roll/yearStats";
 import type { PaymentTarget } from "@/features/ledger/RecordPaymentModal";
 import type { Lease } from "@/types/lease";
 import type { RentRollRow, RentRollStatus } from "@/types/rentRoll";
@@ -117,7 +118,7 @@ export function cardMoneyNote(r: RentRollRow): string | null {
   const opening = toCents(r.openingBalance);
   const money = (cents: number) => formatCurrency(centsToAmount(cents));
   const parts: string[] = [];
-  if (rentPaid < charged) parts.push(`Rent paid ${money(rentPaid)} of ${money(charged)}`);
+  if (isShortPaid(r)) parts.push(`Rent paid ${paidOfChargedText(r)}`);
   if (paid !== rentPaid) {
     const creditUsed = Math.min(Math.max(-opening, 0), charged);
     const towardEarlier = Math.min(paid, Math.max(opening, 0));

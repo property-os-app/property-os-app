@@ -11,6 +11,7 @@ import { accentOrderOf } from "@/lib/groupAccent";
 import { useIsMobile } from "@/lib/useIsMobile";
 import { useAuth } from "@/features/auth/authContext";
 import { can } from "@/features/auth/permissions";
+import { useLeases } from "@/features/leases/hooks";
 import { RecordPaymentModal } from "@/features/ledger/RecordPaymentModal";
 import { useAddPropertyFlow } from "@/features/properties/AddPropertyFlow";
 import { useProperties } from "@/features/properties/hooks";
@@ -128,6 +129,9 @@ export function RentRollYearView() {
 
   const columns = useColumnVisibility("rent-roll-year", YEAR_OPTIONAL_KEYS, []);
   const query = useRentRollYear(year, scope, rowsBy);
+  // The year response has no due dates: each lease's oldest unpaid one, for "Overdue since …" (left out while loading or on error).
+  const leases = useLeases({ propertyId: scope ?? undefined });
+  const unpaidSince = useMemo(() => new Map((leases.data ?? []).map((l) => [l.id, l.oldestUnpaidDueDate])), [leases.data]);
   // Record payment: the current month's leases and balances, the same request as the Month view (whatever year is shown).
   const currentMonth = useRentRoll(currentMonthUTC(), scope, { enabled: canPay });
   const targets = useMemo(() => paymentTargets(currentMonth.data?.rows ?? []), [currentMonth.data]);
@@ -280,7 +284,7 @@ export function RentRollYearView() {
             <>
               {/* Phones: below the summary cards, just above the property cards, so the KPIs sit where the Month view's do. */}
               <div className="mb-4">{rowsSwitch}</div>
-              <YearCards data={data} groups={groups} year={year} state={state} empty={empty} error={error} note={note} onOpen={onOpen} accentOrder={accentOrder} />
+              <YearCards data={data} groups={groups} year={year} state={state} empty={empty} error={error} note={note} onOpen={onOpen} accentOrder={accentOrder} unpaidSince={unpaidSince} />
             </>
           ) : (
             <YearTable
@@ -295,6 +299,7 @@ export function RentRollYearView() {
               footer={note}
               onOpen={onOpen}
               accentOrder={accentOrder}
+              unpaidSince={unpaidSince}
             />
           )}
         </>
@@ -314,6 +319,7 @@ export function RentRollYearView() {
             footer={note}
             onOpen={onOpen}
             accentOrder={accentOrder}
+            unpaidSince={unpaidSince}
             fill
           />
         </YearFullscreen>
