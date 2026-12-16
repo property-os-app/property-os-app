@@ -24,6 +24,7 @@ const ENTITY_TYPES = [
   { value: "Payment", label: "Payments" },
   { value: "PaymentRefund", label: "Refunds" },
   { value: "Charge", label: "Charges" },
+  { value: "Property", label: "Property values" },
 ];
 
 /** /settings/audit-log (Owner only; anyone else goes to General). */
@@ -38,7 +39,7 @@ function ActionBadge({ action }: { action: string }) {
   return <Badge tone={action.endsWith(".deleted") ? "danger" : "info"}>{auditActionLabel(action)}</Badge>;
 }
 
-/** The record: its number, linking to the expense while it exists; "(deleted)" after a delete. */
+/** The record: its number, linking to the expense while it exists (a property: its name and page); "(deleted)" after a delete. */
 function RecordCell({ entry, onOnly }: { entry: AuditLogEntry; onOnly: (entry: AuditLogEntry) => void }) {
   const number = auditRecordNumber(entry) ?? entry.entityType;
   const deleted = entry.action.endsWith(".deleted");
@@ -46,6 +47,10 @@ function RecordCell({ entry, onOnly }: { entry: AuditLogEntry; onOnly: (entry: A
     <span className="flex flex-col items-start gap-0.5">
       {entry.entityType === "Expense" && !deleted ? (
         <Link to={expensePath(entry.entityId)} state={{ from: "audit-log" } satisfies ExpensePageState} className={textLink} onClick={(e) => e.stopPropagation()}>
+          {number}
+        </Link>
+      ) : entry.entityType === "Property" ? (
+        <Link to={`/properties/${encodeURIComponent(entry.entityId)}`} className={`${textLink} whitespace-normal break-words`} onClick={(e) => e.stopPropagation()}>
           {number}
         </Link>
       ) : (
@@ -102,7 +107,7 @@ function AuditLogContent() {
 
   const empty = filtered
     ? { title: "No changes match your filters", description: "Try other dates or clear the filters.", action: <Button onClick={clear}>Clear filters</Button> }
-    : { title: "No changes yet", description: "Your edits and deletes of expenses show here." };
+    : { title: "No changes yet", description: "Edits and deletes of expenses and payments, and property value changes, show here." };
   const error = { title: "Couldn't load the audit log", description: log.isError ? errorText(log.error) : undefined, onRetry: () => void log.refetch() };
   const footer =
     log.data && totalPages > 1 ? <Pagination page={page} pageCount={totalPages} onPageChange={setPage} summary={serverPageSummary(page, PAGE_SIZE, log.data.totalItems)} /> : undefined;
@@ -128,7 +133,7 @@ function AuditLogContent() {
     <SettingsFrame active="audit-log">
       <div className="flex flex-col gap-1">
         <H2>Audit log</H2>
-        <Small>Every edit and delete of expenses, payments, refunds and charge adjustments, newest first. Deleted records can only be seen here.</Small>
+        <Small>Every edit and delete of expenses, payments, refunds, charge adjustments and property values, newest first. Deleted records can only be seen here.</Small>
       </div>
 
       <Toolbar>

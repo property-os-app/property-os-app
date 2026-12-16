@@ -8,6 +8,7 @@ export type Action =
   | "property.create"
   | "property.edit"
   | "property.delete"
+  | "property.value"
   | "manager.assign"
   | "unit.create"
   | "unit.edit"
@@ -33,6 +34,7 @@ export type Action =
 
 /**
  * The backend permission key each action needs (API.md, Permissions). null = OWNER only, never a switch.
+ * property.value (OWNER only): see, sort by and send the property money fields (purchase price, current value, as of, tax). Not rent.
  * lease.edit also covers activate, end and delete draft, and picking a lease template; charge.create also covers billing a partial month.
  * payment.manage (OWNER only) edits, deletes and refunds payments, and edits and deletes refunds and their files.
  * deposit.settle (money.record) saves a deposit settlement, also inside End lease; entry.void also covers voiding the rent after the end.
@@ -45,6 +47,7 @@ const ACTION_KEYS: Record<Action, string | null> = {
   "property.create": "properties.create",
   "property.edit": "properties.edit",
   "property.delete": null,
+  "property.value": null,
   "manager.assign": null,
   "unit.create": "units.create_edit",
   "unit.edit": "units.create_edit",

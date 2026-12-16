@@ -57,6 +57,8 @@ export interface SortOption {
   key: string;
   label: string;
   kind: SortKind;
+  /** Other words for the two directions, [ascending, descending] (a past date: "oldest first", "newest first"). */
+  directions?: [string, string];
 }
 
 const directionLabels: Record<SortKind, [string, string]> = {
@@ -88,7 +90,7 @@ export function SortSelect({
     >
       <option value="">{compact ? "Sort: default order" : "Default order"}</option>
       {options.flatMap((o) => {
-        const [asc, desc] = directionLabels[o.kind];
+        const [asc, desc] = o.directions ?? directionLabels[o.kind];
         return [
           <option key={`${o.key}:asc`} value={`${o.key}:asc`}>{optionLabel(o.label, asc)}</option>,
           <option key={`${o.key}:desc`} value={`${o.key}:desc`}>{optionLabel(o.label, desc)}</option>,

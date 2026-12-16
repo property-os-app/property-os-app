@@ -1,6 +1,6 @@
 # src/features/leases
 
-Leases: the /leases page (KPIs, toolbar, table), the /leases/:id lease page, the 4-step Add / Edit Lease wizard, activate, end and delete draft, and old (history-only) leases (Add old lease form, "Old lease" badge, no billing). Also the lease helpers shared by the unit and tenant pages and the tenants list. Every lease change refreshes leases, units, tenants and the rent roll.
+Leases: the /leases page (KPIs, toolbar, table), the /leases/:id lease page, the 4-step Add / Edit Lease wizard, activate, end and delete draft, and old (history-only) leases (Add old lease form, "Old lease" badge, no billing). Also the lease helpers shared by the unit and tenant pages and the tenants list. Every lease change refreshes leases, units, tenants, the rent roll and properties (their `occupiedUnitCount`).
 
 ## keys.ts
 - `leaseKeys`: `all`, `lists`, `list({ propertyId?, unitId?, status?, historical? })`, `detail(id)`, `tagSuggestions`.
@@ -13,7 +13,7 @@ Leases: the /leases page (KPIs, toolbar, table), the /leases/:id lease page, the
 - `useTagSuggestions()`: GET /leases/tag-suggestions.
 - `useLeaseDocument()`: GET /leases/:id/document as a blob (`{ id, download }`), a mutation so it runs only on a click; 409 when the lease has no template.
 - `useCreateLease()`: POST /leases (DRAFT, or status ACTIVE to create and activate in one call).
-- `useCreateOldLease()`: POST /leases/history, multipart (`{ body, file }`): the old lease (ENDED + SIGNED, `isHistorical`, never billed), its new tenants and the signed lease, all or nothing. Refreshes leases, units, tenants, rent roll and the units' documents. 409 when it overlaps another lease on the unit, or a new tenant's email exists (`TENANT_EMAIL_EXISTS`).
+- `useCreateOldLease()`: POST /leases/history, multipart (`{ body, file }`): the old lease (ENDED + SIGNED, `isHistorical`, never billed), its new tenants and the signed lease, all or nothing. Refreshes leases, units, tenants, rent roll, properties and the units' documents. 409 when it overlaps another lease on the unit, or a new tenant's email exists (`TENANT_EMAIL_EXISTS`).
 - `useUpdateLease()`: PATCH /leases/:id. `useActivateLease()`: POST /leases/:id/activate. `useEndLease()`: POST /leases/:id/end (with `voidChargesAfterEnd` and `deposit` in one transaction; never retried; answers `LeaseEnded`). `useDeleteLease()`: DELETE /leases/:id (DRAFT and old leases, only with no documents).
 - `leaseErrorText(err)`: like `errorText`, with friendly field names in lease messages (lease page signature and tag saves).
 - `ActivateError`, `activateErrorOf(err)`: a failed activation as an InlineError (friendly missing field names; `fixable` shows "Edit lease").

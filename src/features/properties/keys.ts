@@ -3,6 +3,10 @@ export const propertyKeys = {
   all: ["properties"] as const,
   list: ["properties", "list"] as const,
   detail: (id: string) => ["properties", "detail", id] as const,
+  /** GET /properties/value-summary (Owner only). */
+  valueSummary: ["properties", "value-summary"] as const,
+  /** GET /properties/building-types. */
+  buildingTypes: ["property-building-types"] as const,
   managers: (id: string) => ["properties", "detail", id, "managers"] as const,
 };
 

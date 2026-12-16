@@ -23,7 +23,7 @@ export function useUnit(id: string) {
 
 /**
  * POST /units. Adds the new unit to the cached lists right away (so the next "Add unit" in a chain
- * already sees it for the duplicate check), then refreshes them.
+ * already sees it for the duplicate check), then refreshes them and the properties (they embed unitCount).
  */
 export function useCreateUnit() {
   const qc = useQueryClient();
@@ -35,11 +35,12 @@ export function useCreateUnit() {
         if (list && (!params.propertyId || params.propertyId === unit.propertyId)) qc.setQueryData(key, [...list, unit]);
       }
       void qc.invalidateQueries({ queryKey: unitKeys.all });
+      void qc.invalidateQueries({ queryKey: propertyKeys.all });
     },
   });
 }
 
-/** PATCH /units/:id. Refreshes units, and leases (they embed the unit number). */
+/** PATCH /units/:id. Refreshes units, leases (they embed the unit number) and properties (they embed occupiedUnitCount). */
 export function useUpdateUnit() {
   const qc = useQueryClient();
   return useMutation({
@@ -48,6 +49,7 @@ export function useUpdateUnit() {
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: unitKeys.all });
       void qc.invalidateQueries({ queryKey: leaseKeys.all });
+      void qc.invalidateQueries({ queryKey: propertyKeys.all });
     },
   });
 }

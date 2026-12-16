@@ -16,7 +16,7 @@ export interface AuditLookup {
   vendor?: (id: string) => string | undefined;
 }
 
-/** Field names of expense.updated, payment.updated and refund.updated, in the order they are shown. */
+/** Field names of expense.updated, payment.updated, refund.updated and property.value.updated, in the order they are shown. */
 export const AUDIT_FIELD_LABELS: Record<string, string> = {
   date: "Date",
   paymentDate: "Payment date",
@@ -37,6 +37,10 @@ export const AUDIT_FIELD_LABELS: Record<string, string> = {
   reference: "Reference",
   referenceNumber: "Reference",
   notes: "Notes",
+  purchasePrice: "Purchase price",
+  purchaseDate: "Closing date",
+  currentValue: "Current value",
+  currentValueAsOf: "Value as of",
 };
 
 /** Names of the actions, readable on their own (the log mixes record types). Expense edits keep "Edited" / "Deleted". */
@@ -49,6 +53,7 @@ const ACTION_LABELS: Record<string, string> = {
   "refund.updated": "Refund edited",
   "refund.deleted": "Refund deleted",
   "charge.adjusted": "Charge adjusted",
+  "property.value.updated": "Property value edited",
 };
 
 const FIELD_ORDER = Object.keys(AUDIT_FIELD_LABELS);
@@ -64,11 +69,15 @@ export function auditValueText(field: string, value: string | null, lookup: Audi
   switch (field) {
     case "amount":
     case "hourlyRate":
+    case "purchasePrice":
+    case "currentValue":
       return formatCurrency(value);
     case "date":
     case "paidOn":
     case "paymentDate":
     case "refundedOn":
+    case "purchaseDate":
+    case "currentValueAsOf":
       return formatDate(value);
     case "hours":
       return `${value} h`;
@@ -114,7 +123,7 @@ export function isDeletedDetails(details: unknown): details is ExpenseDeletedDet
 }
 
 /**
- * expense.updated, payment.updated, refund.updated → one line per changed field, in form order (unknown fields last):
+ * expense.updated, payment.updated, refund.updated, property.value.updated → one line per changed field, in form order (unknown fields last):
  * "Amount: $52.50 → $45.00"; a refund's changed deductions as one more line ("Cleaning $100.00" → "None").
  * charge.adjusted → Amount, Invoice (old → new number) and Reason.
  */
@@ -187,10 +196,10 @@ export function moneyRecordSummary(entry: Pick<AuditLogEntry, "action" | "detail
   return null;
 }
 
-/** The record's number from the details ("EXP-2026-0042", "PMT-…", "RFD-…", an adjusted charge's old "INV-…"), or null. */
+/** The record's number from the details ("EXP-2026-0042", "PMT-…", "RFD-…", an adjusted charge's old "INV-…"), a property's name, or null. */
 export function auditRecordNumber(entry: Pick<AuditLogEntry, "details">): string | null {
   const d = entry.details;
   if (!isObject(d)) return null;
-  for (const key of ["expenseNumber", "refundNumber", "paymentNumber", "oldInvoiceNumber"]) if (typeof d[key] === "string") return d[key];
+  for (const key of ["expenseNumber", "refundNumber", "paymentNumber", "oldInvoiceNumber", "propertyName"]) if (typeof d[key] === "string") return d[key];
   return null;
 }

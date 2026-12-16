@@ -1,22 +1,20 @@
-import { useRef, useState } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { ImagePlus, Trash2 } from "lucide-react";
-import { Button } from "@/components/atoms";
-import { toast } from "@/components/molecules";
+import { toast, type MenuItem } from "@/components/molecules";
 import { ConfirmDialog } from "@/components/organisms";
-import { cn } from "@/lib/cn";
 import { errorText } from "@/lib/api";
 import { acceptOf, checkFile, PHOTO_RULE } from "@/lib/files";
 import { photoForm } from "@/features/documents/form";
 import { uploadErrorText } from "@/features/documents/hooks";
-import { PropertyImage } from "@/features/properties/PropertyCard";
 import { usePropertyPhoto } from "@/features/properties/hooks";
 import type { Property } from "@/types/property";
 
 /**
- * The property page's cover photo, with "Change photo" (or "Add photo") and "Remove photo" under it for properties.edit.
- * A picked file is checked here first (JPEG, PNG or WebP, max 5 MB); "Uploading..." shows over the image while it saves.
+ * "Add photo" / "Change photo" and "Remove photo" as menu items for the property page's ⋯ (only for property.edit).
+ * A picked file is checked here first (JPEG, PNG or WebP, max 5 MB). Render `elements` (the hidden file input and the
+ * remove dialog) once on the page; `uploading` is true while a new photo saves.
  */
-export function PropertyPhoto({ property, canEdit, className }: { property: Property; canEdit: boolean; className?: string }) {
+export function usePropertyPhotoActions(property: Property): { items: MenuItem[]; uploading: boolean; elements: ReactNode } {
   const photo = usePropertyPhoto();
   const inputRef = useRef<HTMLInputElement>(null);
   const [removing, setRemoving] = useState(false);
@@ -53,56 +51,42 @@ export function PropertyPhoto({ property, canEdit, className }: { property: Prop
     );
   };
 
-  return (
-    <div className={cn("flex flex-col gap-2", className)}>
-      <PropertyImage property={property} className="h-[180px] w-full rounded-control">
-        {uploading && (
-          <span role="status" className="absolute inset-0 flex items-center justify-center bg-surface-1/80 text-small font-semibold text-text-primary">
-            Uploading...
-          </span>
-        )}
-      </PropertyImage>
-      {canEdit && (
-        <div className="flex gap-2">
-          <Button
-            size="sm"
-            icon={<ImagePlus size={16} strokeWidth={1.5} />}
-            disabled={photo.isPending}
-            aria-busy={uploading || undefined}
-            onClick={() => inputRef.current?.click()}
-            className="flex-1 max-md:h-11"
-          >
-            {uploading ? "Uploading..." : property.photoUrl ? "Change photo" : "Add photo"}
-          </Button>
-          {property.photoUrl && (
-            <Button
-              size="sm"
-              variant="ghost"
-              icon={<Trash2 size={16} strokeWidth={1.5} />}
-              disabled={photo.isPending}
-              onClick={() => {
-                setRemoveError(null);
-                setRemoving(true);
-              }}
-              className="max-md:h-11"
-            >
-              Remove photo
-            </Button>
-          )}
-          <input
-            ref={inputRef}
-            type="file"
-            accept={acceptOf(PHOTO_RULE)}
-            tabIndex={-1}
-            aria-hidden
-            className="sr-only"
-            onChange={(e) => {
-              pick(e.target.files?.[0]);
-              e.target.value = "";
-            }}
-          />
-        </div>
-      )}
+  const items: MenuItem[] = [
+    {
+      label: property.photoUrl ? "Change photo" : "Add photo",
+      icon: <ImagePlus strokeWidth={1.5} />,
+      disabled: photo.isPending,
+      onSelect: () => inputRef.current?.click(),
+    },
+    ...(property.photoUrl
+      ? [
+          {
+            label: "Remove photo",
+            icon: <Trash2 strokeWidth={1.5} />,
+            disabled: photo.isPending,
+            onSelect: () => {
+              setRemoveError(null);
+              setRemoving(true);
+            },
+          },
+        ]
+      : []),
+  ];
+
+  const elements = (
+    <>
+      <input
+        ref={inputRef}
+        type="file"
+        accept={acceptOf(PHOTO_RULE)}
+        tabIndex={-1}
+        aria-hidden
+        className="hidden"
+        onChange={(e) => {
+          pick(e.target.files?.[0]);
+          e.target.value = "";
+        }}
+      />
       <ConfirmDialog
         open={removing}
         onOpenChange={(open) => !open && !photo.isPending && setRemoving(false)}
@@ -114,6 +98,8 @@ export function PropertyPhoto({ property, canEdit, className }: { property: Prop
         busy={photo.isPending}
         error={removeError}
       />
-    </div>
+    </>
   );
+
+  return { items, uploading, elements };
 }

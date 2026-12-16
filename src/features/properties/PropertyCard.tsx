@@ -1,12 +1,15 @@
 import { useState, type ReactNode } from "react";
 import { Building2 } from "lucide-react";
-import { Link } from "react-router";
+import { Link, useNavigate } from "react-router";
 import { Avatar, Badge, Bar, Caption, FitNumber, H3, Num, Overline, Skeleton, Small } from "@/components/atoms";
 import { Card } from "@/components/molecules";
 import { cn } from "@/lib/cn";
-import { centsToAmount, formatCurrency, formatPercent } from "@/lib/format";
-import { propertyTypeLabels } from "@/lib/labels";
+import { centsToAmount, formatCurrency, formatDate, formatPercent } from "@/lib/format";
+import { factsLine } from "@/features/properties/facts";
+import { Gain } from "@/features/properties/Gain";
 import type { PropertyPageState } from "@/features/properties/PropertyDetailPage";
+import { PropertyRowActions } from "@/features/properties/PropertyRowMenu";
+import { PropertyTags } from "@/features/properties/PropertyTags";
 import { formatAddress, propertyStatus, type UnitCounts } from "@/features/properties/stats";
 import type { Property, PropertyManagerRef } from "@/types/property";
 
@@ -23,10 +26,10 @@ export interface PropertyRow {
 
 /**
  * The cover photo (`photoUrl`, cover-cropped, alt = property name), or a neutral block with a building icon when there is
- * none or the image fails to load (e.g. a link that expired in a long-open tab). The type badge sits in the top-left corner.
- * `children` go on top (the property page's "Uploading..." overlay).
+ * none or the image fails to load (e.g. a link that expired in a long-open tab).
+ * `children` go on top (the card's tags, the property page's "Uploading..." overlay).
  */
-export function PropertyImage({ property, className, children }: { property: Pick<Property, "name" | "propertyType" | "photoUrl">; className?: string; children?: ReactNode }) {
+export function PropertyImage({ property, className, children }: { property: Pick<Property, "name" | "photoUrl">; className?: string; children?: ReactNode }) {
   // Remember which URL failed, so a new URL (new photo or the next hour's link) gets a fresh try.
   const [failedUrl, setFailedUrl] = useState<string | null>(null);
   const url = property.photoUrl && property.photoUrl !== failedUrl ? property.photoUrl : null;
@@ -39,9 +42,6 @@ export function PropertyImage({ property, className, children }: { property: Pic
           <Building2 size={32} strokeWidth={1.25} />
         </span>
       )}
-      <Badge tone="neutral" dot={false} className="absolute left-3 top-3 bg-surface-1">
-        {propertyTypeLabels[property.propertyType]}
-      </Badge>
       {children}
     </div>
   );
@@ -70,45 +70,83 @@ function Stat({ label, value, className }: { label: string; value: ReactNode; cl
   );
 }
 
-/** Clickable card for the Cards view; opens /properties/:id. */
-export function PropertyCard({ row }: { row: PropertyRow }) {
+export interface PropertyCardProps {
+  row: PropertyRow;
+  /** The photo area on top (a neutral block without a photo). Off when no property in the list has one. */
+  showPhoto: boolean;
+  /** Owner: current value, gain and purchase price. */
+  showMoney: boolean;
+  onEdit?: (property: Property) => void;
+}
+
+/** Card of the Cards view. A link stretched over it opens /properties/:id; the Zillow icon and the ⋮ sit above it. */
+export function PropertyCard({ row, showPhoto, showMoney, onEdit }: PropertyCardProps) {
   const { property, counts, occupancy, rentCents } = row;
+  const navigate = useNavigate();
   const status = propertyStatus(counts);
+  const facts = factsLine(property);
+  const path = `/properties/${property.id}`;
+  const state = { from: "properties" } satisfies PropertyPageState;
+  const { purchasePrice, purchaseDate, currentValue } = property;
+  const bought = [
+    showMoney && purchasePrice !== null && `Purchase price ${formatCurrency(purchasePrice)}`,
+    purchaseDate && `Closing date ${formatDate(purchaseDate)}`,
+  ].filter(Boolean);
   return (
-    <Link
-      to={`/properties/${property.id}`}
-      state={{ from: "properties" } satisfies PropertyPageState}
-      className="group block rounded-card text-text-primary no-underline focus-visible:focus-ring"
-    >
-      <Card padding="none" className="h-full transition-colors duration-fast group-hover:border-border-strong">
-        <PropertyImage property={property} className="h-40" />
-        <div className="flex flex-col gap-3.5 p-5">
-          <div className="flex items-start justify-between gap-3">
-            <div className="min-w-0">
-              <H3 className="truncate">{property.name}</H3>
-              <Small className="block truncate">{formatAddress(property)}</Small>
-            </div>
-            <Badge tone={status.tone}>{status.label}</Badge>
+    <Card padding="none" className="relative flex h-full flex-col transition-colors duration-fast hover:border-border-strong">
+      {showPhoto && (
+        <PropertyImage property={property} className="h-40 shrink-0 rounded-t-card">
+          <span className="absolute inset-x-3 top-3 flex flex-wrap gap-1.5">
+            <PropertyTags property={property} onPhoto />
+          </span>
+        </PropertyImage>
+      )}
+      <Link to={path} state={state} aria-label={`Open property ${property.name}`} className="absolute inset-0 rounded-card focus-visible:focus-ring" />
+      <div className="pointer-events-none relative flex flex-1 flex-col gap-3.5 p-5">
+        {!showPhoto && (
+          <div className="-mb-1 flex flex-wrap gap-1.5">
+            <PropertyTags property={property} />
           </div>
-          {/* One row of 4; 2 by 2 in a narrow card, so the full rent keeps a readable size. */}
-          <div className="@container">
-            <div className="grid grid-cols-2 gap-3 @[18rem]:grid-cols-[auto_auto_minmax(0,1fr)_auto]">
-              <Stat label="Units" value={property.unitCount} />
-              <Stat label="Occupancy" value={formatPercent(occupancy)} />
-              <Stat label="Monthly rent" value={formatCurrency(centsToAmount(rentCents))} className="text-success" />
-              <Stat label="Vacant" value={counts.VACANT} />
-            </div>
+        )}
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <H3 className="truncate">{property.name}</H3>
+            <Small className="block truncate">{formatAddress(property)}</Small>
           </div>
-          <Bar value={occupancy ?? 0} />
-          <div className="flex items-center justify-between gap-3">
-            <ManagerLine managers={property.managers} />
-            <Small className="shrink-0">
-              Value <Num className="font-semibold text-text-primary">{formatCurrency(property.propertyValue)}</Num>
-            </Small>
+          <Badge tone={status.tone}>{status.label}</Badge>
+        </div>
+        {facts && <Small className="-mt-2 block">{facts}</Small>}
+        {/* One row of 4; 2 by 2 in a narrow card, so the full rent keeps a readable size. */}
+        <div className="@container">
+          <div className="grid grid-cols-2 gap-3 @[18rem]:grid-cols-[auto_auto_minmax(0,1fr)_auto]">
+            <Stat label="Occupied" value={`${property.occupiedUnitCount}/${property.unitCount}`} />
+            <Stat label="Occupancy" value={formatPercent(occupancy)} />
+            <Stat label="Monthly rent" value={formatCurrency(centsToAmount(rentCents))} className="text-success" />
+            <Stat label="Vacant" value={counts.VACANT} />
           </div>
         </div>
-      </Card>
-    </Link>
+        <Bar value={occupancy ?? 0} />
+        {((showMoney && currentValue !== null) || bought.length > 0) && (
+          <div className="flex flex-col gap-1">
+            {showMoney && currentValue !== null && (
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                <Small>
+                  Value <Num className="text-h3 font-bold text-text-primary">{formatCurrency(currentValue)}</Num>
+                </Small>
+                <Gain chip change={property.valueChange} percent={property.valueChangePercent} />
+              </div>
+            )}
+            {bought.length > 0 && <Caption className="tabular">{bought.join(" · ")}</Caption>}
+          </div>
+        )}
+        <div className="mt-auto flex items-center justify-between gap-3 border-t border-border-subtle pt-3">
+          <ManagerLine managers={property.managers} />
+          <span className="pointer-events-auto relative">
+            <PropertyRowActions property={property} onView={() => void navigate(path, { state })} onEdit={onEdit} />
+          </span>
+        </div>
+      </div>
+    </Card>
   );
 }
 
@@ -116,7 +154,6 @@ export function PropertyCard({ row }: { row: PropertyRow }) {
 export function PropertyCardSkeleton() {
   return (
     <Card padding="none">
-      <Skeleton className="h-40 rounded-none" />
       <div className="flex flex-col gap-3.5 p-5">
         <Skeleton className="h-5 w-48" />
         <Skeleton className="h-4 w-64" />

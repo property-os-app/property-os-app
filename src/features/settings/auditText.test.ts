@@ -65,6 +65,26 @@ describe("deletedSummary", () => {
   });
 });
 
+describe("property values", () => {
+  it("property.value.updated: labels, money and dates in form order", () => {
+    const entry = {
+      action: "property.value.updated",
+      details: {
+        propertyName: "Willow Park Commons",
+        changes: { currentValueAsOf: { from: null, to: "2026-11-30" }, currentValue: { from: null, to: "742500.00" }, purchaseDate: { from: "2023-09-07", to: null }, purchasePrice: { from: "640000.00", to: "650000.00" } },
+      },
+    };
+    expect(auditActionLabel(entry.action)).toBe("Property value edited");
+    expect(auditRecordNumber(entry)).toBe("Willow Park Commons");
+    expect(auditChangeLines(entry).map((l) => `${l.label}: ${l.from} → ${l.to}`)).toEqual([
+      "Purchase price: $640,000.00 → $650,000.00",
+      "Closing date: Sep 7, 2023 → –",
+      "Current value: – → $742,500.00",
+      "Value as of: – → Nov 30, 2026",
+    ]);
+  });
+});
+
 describe("payments, refunds and adjusted charges", () => {
   it("names the new actions on their own", () => {
     expect(auditActionLabel("payment.updated")).toBe("Payment edited");

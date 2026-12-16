@@ -1,12 +1,12 @@
-import { useMemo, type ReactNode } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { Plus, SearchX } from "lucide-react";
 import { Button, Dash, Select, Skeleton } from "@/components/atoms";
 import { Card, EmptyState, FormField, InlineError, KpiCard, SearchInput } from "@/components/molecules";
 import { CardGrid, KpiRow, PageHeader, Pagination, Toolbar } from "@/components/organisms";
 import { errorText } from "@/lib/api";
-import { centsToAmount, formatCurrency, formatPercent } from "@/lib/format";
+import { formatPercent } from "@/lib/format";
 import { labelOptions, plural, propertyTypeLabels } from "@/lib/labels";
-import { useClientTable, type SortColumn } from "@/lib/useClientTable";
+import { useClientTable } from "@/lib/useClientTable";
 import { useIsMobile } from "@/lib/useIsMobile";
 import { useAuth } from "@/features/auth/authContext";
 import { can } from "@/features/auth/permissions";
@@ -15,21 +15,24 @@ import { useAddPropertyFlow } from "@/features/properties/AddPropertyFlow";
 import { useManagers, useProperties } from "@/features/properties/hooks";
 import { PropertiesTable } from "@/features/properties/PropertiesTable";
 import { PropertyCard, PropertyCardSkeleton, type PropertyRow } from "@/features/properties/PropertyCard";
+import { PropertyFormModal } from "@/features/properties/PropertyFormModal";
+import { propertySorts } from "@/features/properties/propertySorts";
 import {
   activeRentCentsByProperty,
   countUnits,
   emptyCounts,
   occupancy,
-  sumCents,
   typeBreakdown,
   unitCountsByProperty,
   unitStatusNote,
 } from "@/features/properties/stats";
-import { MobileFilters, SortSelect, type SortOption } from "@/features/shared/MobileFilters";
+import { ValueSummaryCards } from "@/features/properties/ValueSummary";
+import { MobileFilters, SortSelect } from "@/features/shared/MobileFilters";
 import { useListView } from "@/features/shared/listView";
 import { ViewToggle } from "@/features/shared/ViewToggle";
 import { NoProperties } from "@/features/shared/NoProperties";
 import { useUnits } from "@/features/units/hooks";
+import type { Property } from "@/types/property";
 
 type Filters = { type: string; manager: string };
 
@@ -42,22 +45,8 @@ const matchFilters = (r: PropertyRow, f: Filters) =>
   (f.type === "all" || r.property.propertyType === f.type) &&
   (f.manager === "all" || r.property.managers.some((m) => m.id === f.manager));
 
-const sorts: Record<string, SortColumn<PropertyRow>> = {
-  name: { kind: "text", value: (r) => r.property.name },
-  units: { kind: "number", value: (r) => r.property.unitCount },
-  occupancy: { kind: "number", value: (r) => r.occupancy },
-  value: { kind: "money", value: (r) => r.property.propertyValue },
-};
-
-const sortOptions: SortOption[] = [
-  { key: "name", label: "Name", kind: "text" },
-  { key: "units", label: "Units", kind: "number" },
-  { key: "occupancy", label: "Occupancy", kind: "number" },
-  { key: "value", label: "Value", kind: "money" },
-];
-
 /**
- * /properties: KPIs, toolbar and the Cards or Table view. Ignores the sidebar property scope on purpose.
+ * /properties: KPIs (the Owner gets the portfolio value), toolbar and the Cards or Table view; sorted in the browser, newest first by default. Ignores the sidebar property scope on purpose.
  * Unit totals and managers come with each property; GET /units is only for the counts by status (occupancy, vacant).
  */
 export function PropertiesPage() {
@@ -67,6 +56,10 @@ export function PropertiesPage() {
   const isOwner = role === "OWNER";
   const canCreate = can(user, "property.create");
 
+  const canEdit = can(user, "property.edit");
+  const showMoney = can(user, "property.value");
+  const { sorts, options: sortOptions } = propertySorts(showMoney);
+
   const properties = useProperties();
   const units = useUnits();
   const leases = useLeases({ status: "ACTIVE" });
@@ -75,6 +68,8 @@ export function PropertiesPage() {
 
   const [view, setView] = useListView("properties", "cards");
   const addProperty = useAddPropertyFlow();
+  const [editing, setEditing] = useState<Property | null>(null);
+  const onEdit = canEdit ? setEditing : undefined;
 
   const countsByProperty = useMemo(() => unitCountsByProperty(units.data ?? []), [units.data]);
   const rentByProperty = useMemo(() => activeRentCentsByProperty(leases.data ?? []), [leases.data]);
@@ -114,7 +109,7 @@ export function PropertiesPage() {
 
   const allUnits = useMemo(() => countUnits(units.data ?? []), [units.data]);
   const totalUnits = useMemo(() => (properties.data ?? []).reduce((sum, p) => sum + p.unitCount, 0), [properties.data]);
-  const totalValueCents = useMemo(() => sumCents(properties.data?.map((p) => p.propertyValue) ?? []), [properties.data]);
+  const anyPhoto = properties.data?.some((p) => p.photoUrl) ?? false;
   const ready = !isLoading && !failed;
   const kpi = (value: ReactNode) => (ready ? value : failed ? <Dash /> : <Skeleton className="h-10 w-24" />);
 
@@ -142,7 +137,7 @@ export function PropertiesPage() {
     <Pagination page={table.page} pageCount={table.pageCount} onPageChange={table.setPage} summary={table.summary} />
   ) : undefined;
 
-  const search = <SearchInput placeholder="Search properties" value={table.search} onChange={(e) => table.setSearch(e.target.value)} />;
+  const search = <SearchInput containerClassName="md:min-w-60" placeholder="Search properties" value={table.search} onChange={(e) => table.setSearch(e.target.value)} />;
   const typeSelect = (id?: string) => (
     <Select id={id} aria-label={id ? undefined : "Type"} value={table.filters.type} onChange={(e) => table.setFilter("type", e.target.value)}>
       <option value="all">All types</option>
@@ -182,18 +177,19 @@ export function PropertiesPage() {
         actions={addButton}
       />
 
-      <KpiRow>
-        <KpiCard label="Total properties" value={kpi(properties.data?.length ?? 0)} note={ready ? typeBreakdown(properties.data ?? []) : undefined} />
-        <KpiCard label="Total units" value={kpi(totalUnits)} note={ready ? unitStatusNote(allUnits) : undefined} />
+      <KpiRow className={showMoney ? undefined : "lg:grid-cols-3"}>
+        {showMoney ? (
+          <ValueSummaryCards />
+        ) : (
+          <>
+            <KpiCard label="Total properties" value={kpi(properties.data?.length ?? 0)} note={ready ? typeBreakdown(properties.data ?? []) : undefined} />
+            <KpiCard label="Total units" value={kpi(totalUnits)} note={ready ? unitStatusNote(allUnits) : undefined} />
+          </>
+        )}
         <KpiCard
           label="Occupancy"
           value={kpi(formatPercent(occupancy(allUnits)))}
           note={ready ? `${allUnits.OCCUPIED} of ${plural(allUnits.total, "unit")}` : undefined}
-        />
-        <KpiCard
-          label="Portfolio value"
-          value={kpi(formatCurrency(centsToAmount(totalValueCents)))}
-          note={ready ? "Total property value" : undefined}
         />
       </KpiRow>
 
@@ -217,9 +213,11 @@ export function PropertiesPage() {
           {search}
           <div className="w-44">{typeSelect()}</div>
           {isOwner && <div className="w-52">{managerSelect()}</div>}
-          <div className="flex-1" />
-          {view === "cards" && <SortSelect compact id="properties-sort-desktop" sort={table.sort} onSortChange={table.setSort} options={sortOptions} />}
-          <ViewToggle value={view} onChange={setView} />
+          {/* Together, so both move to a second row when the first is full (Cards view at 1280). */}
+          <div className="ml-auto flex items-center gap-3">
+            {view === "cards" && <SortSelect compact id="properties-sort-desktop" sort={table.sort} onSortChange={table.setSort} options={sortOptions} />}
+            <ViewToggle value={view} onChange={setView} />
+          </div>
         </Toolbar>
       )}
 
@@ -234,6 +232,8 @@ export function PropertiesPage() {
             empty={empty}
             error={error}
             footer={pagination}
+            showMoney={showMoney}
+            onEdit={onEdit}
           />
         ) : state === "error" ? (
           <InlineError {...error} />
@@ -246,7 +246,7 @@ export function PropertiesPage() {
             <CardGrid max={2}>
               {state === "loading"
                 ? Array.from({ length: 4 }).map((_, i) => <PropertyCardSkeleton key={i} />)
-                : table.pageRows.map((row) => <PropertyCard key={row.property.id} row={row} />)}
+                : table.pageRows.map((row) => <PropertyCard key={row.property.id} row={row} showPhoto={anyPhoto} showMoney={showMoney} onEdit={onEdit} />)}
             </CardGrid>
             {pagination && <div className="flex items-center justify-between text-small text-text-secondary">{pagination}</div>}
           </>
@@ -254,6 +254,7 @@ export function PropertiesPage() {
       </div>
 
       {addProperty.modals}
+      {editing && <PropertyFormModal property={editing} onClose={() => setEditing(null)} />}
     </>
   );
 }

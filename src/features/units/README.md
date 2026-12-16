@@ -8,8 +8,8 @@ Units: the /units list, the unit page (/units/:id), the add / edit modal and del
 ## hooks.ts
 - `useUnits({ propertyId? })`: GET /units (OWNER all, manager assigned). An unknown propertyId gives `[]`.
 - `useUnit(id)`: GET /units/:id (404 when not visible). Used by the unit page.
-- `useCreateUnit()`: POST /units. Adds the new unit to the cached lists at once (the next step of an Add unit chain sees it for the duplicate check), then refreshes.
-- `useUpdateUnit()`: PATCH /units/:id. Refreshes units and leases (leases embed the unit number).
+- `useCreateUnit()`: POST /units. Adds the new unit to the cached lists at once (the next step of an Add unit chain sees it for the duplicate check), then refreshes units and properties (`unitCount`).
+- `useUpdateUnit()`: PATCH /units/:id. Refreshes units, leases (they embed the unit number) and properties (`occupiedUnitCount`).
 - `useDeleteUnit()`: DELETE /units/:id (owner, or a manager with `units.delete`). Refreshes units and properties (`unitCount`). 409 while the unit has any lease (even DRAFT) or maintenance tickets; the message says which.
 
 ## stats.ts

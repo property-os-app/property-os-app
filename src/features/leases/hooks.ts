@@ -5,6 +5,7 @@ import { friendlyLeaseMessage, parseMissingMessage } from "@/features/leases/sta
 import { leaseKeys, rentRollPrefix, type LeaseListParams } from "@/features/leases/keys";
 import { documentKeys } from "@/features/documents/keys";
 import { oldLeaseRequest } from "@/features/leases/oldLeaseForm";
+import { propertyKeys } from "@/features/properties/keys";
 import { tenantKeys } from "@/features/tenants/keys";
 import { unitKeys } from "@/features/units/keys";
 import type { Lease, LeaseCreateBody, LeaseEndBody, LeaseEnded, LeaseHistoryBody, LeaseUpdateBody, OldLeaseCreated } from "@/types/lease";
@@ -51,12 +52,13 @@ export function useLeaseDocument() {
   });
 }
 
-/** After any lease change: leases, units (status follows activate / end), tenants (their lease cards) and the rent roll. */
+/** After any lease change: leases, units (status follows activate / end), tenants (their lease cards), the rent roll and properties (occupiedUnitCount). */
 function refreshAfterLeaseChange(qc: QueryClient) {
   void qc.invalidateQueries({ queryKey: leaseKeys.all });
   void qc.invalidateQueries({ queryKey: unitKeys.all });
   void qc.invalidateQueries({ queryKey: tenantKeys.all });
   void qc.invalidateQueries({ queryKey: rentRollPrefix });
+  void qc.invalidateQueries({ queryKey: propertyKeys.all });
 }
 
 /** POST /leases: a DRAFT (only unitId needed) or, with status "ACTIVE", created and activated in one call. */

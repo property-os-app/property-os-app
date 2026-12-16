@@ -1,11 +1,12 @@
 import { useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { apiFetch } from "@/lib/api";
 import { useAuth } from "@/features/auth/authContext";
+import { can } from "@/features/auth/permissions";
 import { managerKeys, propertyKeys } from "@/features/properties/keys";
 import type { ManagerListItem, ManagerSummary } from "@/types/manager";
-import type { Property, PropertyCreateBody, PropertyUpdateBody } from "@/types/property";
+import type { BuildingType, Property, PropertyCreateBody, PropertyUpdateBody, PropertyValueSummary } from "@/types/property";
 
-/** GET /properties: OWNER sees all, PROPERTY_MANAGER only assigned. Newest first. Each one has unitCount and managers ({ id, name }). */
+/** GET /properties: OWNER sees all, PROPERTY_MANAGER only assigned. Newest first. Each one has unitCount, occupiedUnitCount and managers ({ id, name }). */
 export function useProperties() {
   return useQuery({
     queryKey: propertyKeys.list,
@@ -19,6 +20,32 @@ export function useProperty(id: string) {
     queryKey: propertyKeys.detail(id),
     queryFn: ({ signal }) => apiFetch<Property>(`/properties/${encodeURIComponent(id)}`, { signal }),
   });
+}
+
+/** GET /properties/value-summary: portfolio totals. OWNER only, so it never runs for a manager. */
+export function usePropertyValueSummary() {
+  const { me } = useAuth();
+  return useQuery({
+    queryKey: propertyKeys.valueSummary,
+    queryFn: ({ signal }) => apiFetch<PropertyValueSummary>("/properties/value-summary", { signal }),
+    enabled: me !== null && can(me, "property.value"),
+  });
+}
+
+/** GET /properties/building-types: a fixed list, cached for the session. */
+export function useBuildingTypes() {
+  return useQuery({
+    queryKey: propertyKeys.buildingTypes,
+    queryFn: ({ signal }) => apiFetch<BuildingType[]>("/properties/building-types", { signal }),
+    staleTime: Infinity,
+    gcTime: Infinity,
+  });
+}
+
+/** After a property is created, edited or deleted: the list and the portfolio totals. */
+function refreshListAndTotals(qc: QueryClient) {
+  void qc.invalidateQueries({ queryKey: propertyKeys.list });
+  void qc.invalidateQueries({ queryKey: propertyKeys.valueSummary });
 }
 
 /** GET /properties/:id/managers, oldest assignment first. With emails (the embedded property.managers has none). */
@@ -45,7 +72,7 @@ export function useCreateProperty() {
   return useMutation({
     mutationFn: (body: PropertyCreateBody) => apiFetch<Property>("/properties", { method: "POST", body }),
     onSuccess: () => {
-      void qc.invalidateQueries({ queryKey: propertyKeys.list });
+      refreshListAndTotals(qc);
       void qc.invalidateQueries({ queryKey: managerKeys.all });
     },
   });
@@ -68,7 +95,7 @@ export function usePropertyPhoto() {
   });
 }
 
-/** PATCH /properties/:id (OWNER, or a manager with properties.edit). Puts the answer in the detail cache and refreshes the list. */
+/** PATCH /properties/:id (OWNER, or a manager with properties.edit). Puts the answer in the detail cache and refreshes the list and the totals. */
 export function useUpdateProperty() {
   const qc = useQueryClient();
   return useMutation({
@@ -76,7 +103,7 @@ export function useUpdateProperty() {
       apiFetch<Property>(`/properties/${encodeURIComponent(id)}`, { method: "PATCH", body }),
     onSuccess: (property) => {
       qc.setQueryData(propertyKeys.detail(property.id), property);
-      void qc.invalidateQueries({ queryKey: propertyKeys.list });
+      refreshListAndTotals(qc);
     },
   });
 }
@@ -89,7 +116,7 @@ export function useDeleteProperty() {
     onSuccess: (_deleted, id) => {
       // Mark the detail stale without refetching it now (the page navigates away; a later visit gets the 404).
       void qc.invalidateQueries({ queryKey: propertyKeys.detail(id), refetchType: "none" });
-      void qc.invalidateQueries({ queryKey: propertyKeys.list });
+      refreshListAndTotals(qc);
       void qc.invalidateQueries({ queryKey: managerKeys.all });
     },
   });

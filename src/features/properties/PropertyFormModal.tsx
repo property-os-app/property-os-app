@@ -1,143 +1,94 @@
-import { useMemo, useState } from "react";
-import { Controller, useForm } from "react-hook-form";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Controller, useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { z } from "zod";
-import { Button, Caption, Checkbox, CurrencyInput, Input, Select, Skeleton, Textarea } from "@/components/atoms";
+import { Button, Caption, Checkbox, CurrencyInput, H3, Input, Select, Skeleton, Textarea } from "@/components/atoms";
 import { FormField, InlineError, toast } from "@/components/molecules";
 import { Modal } from "@/components/organisms";
 import { applyServerError } from "@/lib/forms";
-import { centsToAmount, toCents, todayUTC } from "@/lib/format";
-import { labelOptions, plural, propertyTypeLabels } from "@/lib/labels";
+import { todayUTC } from "@/lib/format";
+import { labelOptions, plural, propertyTypeLabels, readableValue } from "@/lib/labels";
 import { useAuth } from "@/features/auth/authContext";
 import { can } from "@/features/auth/permissions";
-import { useCreateProperty, useManagers, useUpdateProperty } from "@/features/properties/hooks";
-import { maxYearBuilt, MIN_YEAR_BUILT, yearBuiltError, yearBuiltValue } from "@/features/properties/yearBuilt";
-import type { Property, PropertyCreateBody, PropertyType, PropertyUpdateBody } from "@/types/property";
+import { useBuildingTypes, useCreateProperty, useManagers, useUpdateProperty } from "@/features/properties/hooks";
+import {
+  makePropertySchema,
+  PROPERTY_FIELDS,
+  propertyCreateBody,
+  propertyFormDefaults,
+  propertyUpdateBody,
+  type PropertyFormInput,
+  type PropertyFormOutput,
+} from "@/features/properties/propertyForm";
+import { maxYearBuilt, MIN_YEAR_BUILT } from "@/features/properties/yearBuilt";
+import type { Property } from "@/types/property";
 
-const PROPERTY_TYPES = Object.keys(propertyTypeLabels) as [PropertyType, ...PropertyType[]];
-/** propertyValue: more than 0, at most 9,999,999,999.99 (API.md, POST /properties). */
-const MAX_VALUE_CENTS = 999_999_999_999;
-const STATE_RE = /^[A-Z]{2}$/;
-const ZIP_RE = /^\d{5}(-\d{4})?$/;
-/** "Number of units" on create: the Add unit chain opens this many times. */
-const MAX_UNIT_COUNT = 200;
-
-const FIELDS = ["name", "street", "city", "state", "zip", "propertyType", "propertyValue", "acquisitionDate", "yearBuilt", "description", "managerIds"] as const;
-
-const required = (what: string) => z.string().trim().min(1, `Enter the ${what}.`);
-
-/**
- * Rules from ../property-os-api/docs/frontend-handoff/rules.md (Properties), plus the US formats for state and ZIP.
- * In edit mode state and ZIP are checked only when changed, so older values in another format can still be saved.
- */
-function makeSchema(original?: Property) {
-  const today = todayUTC();
-  const unchanged = (value: string, before: string | undefined) => before !== undefined && value === before;
-  return z.object({
-    name: required("name"),
-    street: required("street"),
-    city: required("city"),
-    state: required("state")
-      .transform((v) => v.toUpperCase())
-      .refine((v) => unchanged(v, original?.state.toUpperCase()) || STATE_RE.test(v), "Use the 2-letter state code, e.g. CA."),
-    zip: required("ZIP").refine((v) => unchanged(v, original?.zip) || ZIP_RE.test(v), "Use 5 digits or 5+4, e.g. 94110 or 94110-1234."),
-    propertyType: z.string().min(1, "Choose a property type.").pipe(z.enum(PROPERTY_TYPES)),
-    propertyValue: z
-      .union([z.number(), z.literal("")])
-      // The first check narrows the value to a number.
-      .refine((v) => v !== "", "Enter the property value.")
-      .refine((v) => toCents(v) > 0, "Property value must be more than $0.")
-      .refine((v) => toCents(v) <= MAX_VALUE_CENTS, "Property value can be at most $9,999,999,999.99."),
-    acquisitionDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Enter the acquisition date."),
-    /** "" = not set; a whole year from 1600 to this UTC year + 5. */
-    yearBuilt: z
-      .string()
-      .superRefine((v, ctx) => {
-        const message = yearBuiltError(v, today);
-        if (message) ctx.addIssue({ code: "custom", message });
-      })
-      .transform(yearBuiltValue),
-    description: z.string().trim(),
-    managerIds: z.array(z.string()),
-    // Create only, never sent to the API.
-    unitCount: z
-      .string()
-      .trim()
-      .refine((v) => v === "" || (/^\d+$/.test(v) && Number(v) <= MAX_UNIT_COUNT), `Use a whole number from 0 to ${MAX_UNIT_COUNT}.`)
-      .transform((v) => (v === "" ? 0 : Number(v))),
-  });
-}
-
-type FormInput = z.input<ReturnType<typeof makeSchema>>;
-type FormOutput = z.output<ReturnType<typeof makeSchema>>;
-
-function defaults(p?: Property): FormInput {
-  return {
-    name: p?.name ?? "",
-    street: p?.street ?? "",
-    city: p?.city ?? "",
-    state: p?.state ?? "",
-    zip: p?.zip ?? "",
-    propertyType: p?.propertyType ?? "",
-    propertyValue: p ? centsToAmount(toCents(p.propertyValue)) : "",
-    // "YYYY-MM-DD" in and out, kept as it is (never new Date()).
-    acquisitionDate: p?.acquisitionDate ?? "",
-    yearBuilt: p?.yearBuilt != null ? String(p.yearBuilt) : "",
-    description: p?.description ?? "",
-    managerIds: [],
-    unitCount: "",
-  };
-}
-
-/** PATCH body with only the changed fields. description and yearBuilt: null when the user cleared them. */
-function changedFields(v: FormOutput, p: Property): PropertyUpdateBody {
-  const body: PropertyUpdateBody = {};
-  if (v.name !== p.name) body.name = v.name;
-  if (v.street !== p.street) body.street = v.street;
-  if (v.city !== p.city) body.city = v.city;
-  if (v.state !== p.state.toUpperCase()) body.state = v.state;
-  if (v.zip !== p.zip) body.zip = v.zip;
-  if (v.propertyType !== p.propertyType) body.propertyType = v.propertyType;
-  if (toCents(v.propertyValue) !== toCents(p.propertyValue)) body.propertyValue = v.propertyValue;
-  if (v.acquisitionDate !== p.acquisitionDate) body.acquisitionDate = v.acquisitionDate;
-  if (v.yearBuilt !== (p.yearBuilt ?? null)) body.yearBuilt = v.yearBuilt;
-  if (v.description !== (p.description ?? "")) body.description = v.description === "" ? null : v.description;
-  return body;
-}
+/** A part of the edit form that can be opened directly. */
+export type PropertyFormSection = "details" | "value";
 
 export interface PropertyFormModalProps {
   /** Edit this property; without it the modal creates one. */
   property?: Property;
+  /** Edit only: scroll to this section and focus its first field. */
+  section?: PropertyFormSection;
   onClose: () => void;
   /** Create only: called with the new property and the "Number of units" (0 when empty), before onClose. */
   onCreated?: (property: Property, unitCount: number) => void;
 }
 
-/** Add / edit property modal (OWNER, or a manager with properties.create / properties.edit). Mount it only while open, so each opening starts with a fresh form. */
-export function PropertyFormModal({ property, onClose, onCreated }: PropertyFormModalProps) {
+/** A titled group of fields in the two-column form. `focusOnOpen`: scrolled to, with its first field focused, when the form opens. */
+function FormSection({ title, focusOnOpen, children }: { title: string; focusOnOpen?: boolean; children: ReactNode }) {
+  const ref = useRef<HTMLFieldSetElement>(null);
+  useEffect(() => {
+    if (!focusOnOpen) return;
+    // After the modal has put the focus on its first field.
+    const frame = requestAnimationFrame(() => {
+      ref.current?.scrollIntoView({ block: "start" });
+      ref.current?.querySelector<HTMLElement>("input, select")?.focus({ preventScroll: true });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [focusOnOpen]);
+  return (
+    <fieldset ref={ref} className="m-0 min-w-0 border-0 p-0 md:col-span-2">
+      <legend className="mb-3 w-full border-t border-border-subtle p-0 pt-4">
+        <H3 as="span">{title}</H3>
+      </legend>
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">{children}</div>
+    </fieldset>
+  );
+}
+
+/** Add / edit property modal (OWNER, or a manager with properties.create / properties.edit). Mount it only while open, so each opening starts with a fresh form.
+ * Add: the basics, purchase price and closing date. Edit: Basics, Details and Value (Owner only; a manager gets the closing date under Details). */
+export function PropertyFormModal({ property, section, onClose, onCreated }: PropertyFormModalProps) {
   const isEdit = Boolean(property);
   const { me } = useAuth();
   // Only the owner may send managerIds (a manager gets 403); a manager is assigned to the new property automatically.
   const showManagers = !isEdit && me !== null && can(me, "manager.assign");
   // "Number of units" opens Add unit afterwards: only for users who may create units.
   const showUnitCount = !isEdit && me !== null && can(me, "unit.create");
+  // The Owner-only money fields: hidden and never sent for a manager.
+  const showMoney = me !== null && can(me, "property.value");
   const managers = useManagers();
+  const buildingTypes = useBuildingTypes();
   const create = useCreateProperty();
   const update = useUpdateProperty();
   const [formErrors, setFormErrors] = useState<string[]>([]);
 
-  const schema = useMemo(() => makeSchema(property), [property]);
+  const schema = useMemo(() => makePropertySchema(property), [property]);
   const {
     register,
     control,
     handleSubmit,
     setError,
     formState: { errors, isDirty, isSubmitting },
-  } = useForm<FormInput, unknown, FormOutput>({
+  } = useForm<PropertyFormInput, unknown, PropertyFormOutput>({
     resolver: zodResolver(schema),
-    defaultValues: defaults(property),
+    defaultValues: propertyFormDefaults(property),
     mode: "onTouched",
   });
+
+  const hasCurrentValue = useWatch({ control, name: "currentValue" }) !== "";
+  const today = todayUTC();
 
   const confirmClose = () => !isDirty || window.confirm("Discard changes?");
   const requestClose = () => {
@@ -148,34 +99,38 @@ export function PropertyFormModal({ property, onClose, onCreated }: PropertyForm
     setFormErrors([]);
     try {
       if (property) {
-        const body = changedFields(v, property);
+        const body = propertyUpdateBody(v, property, { money: showMoney });
         if (Object.keys(body).length > 0) {
           const saved = await update.mutateAsync({ id: property.id, body });
           toast.success(`Property ${saved.name} updated`);
         }
       } else {
-        const body: PropertyCreateBody = {
-          name: v.name,
-          street: v.street,
-          city: v.city,
-          state: v.state,
-          zip: v.zip,
-          propertyType: v.propertyType,
-          propertyValue: v.propertyValue,
-          acquisitionDate: v.acquisitionDate,
-          ...(v.yearBuilt !== null ? { yearBuilt: v.yearBuilt } : {}),
-          ...(v.description ? { description: v.description } : {}),
-          ...(v.managerIds.length > 0 ? { managerIds: v.managerIds } : {}),
-        };
+        const body = propertyCreateBody(v, { money: showMoney });
         const saved = await create.mutateAsync(body);
         toast.success(`Property ${saved.name} created`);
         onCreated?.(saved, v.unitCount);
       }
       onClose();
     } catch (err) {
-      setFormErrors(applyServerError(setError, err, FIELDS));
+      setFormErrors(applyServerError(setError, err, PROPERTY_FIELDS));
     }
   });
+
+  const moneyField = (name: "purchasePrice" | "currentValue" | "annualPropertyTax", label: string, id: string, help?: string) => (
+    <FormField label={label} htmlFor={id} error={errors[name]?.message} help={help}>
+      <Controller
+        control={control}
+        name={name}
+        render={({ field }) => <CurrencyInput id={id} name={field.name} value={field.value} onChange={field.onChange} onBlur={field.onBlur} invalid={Boolean(errors[name])} />}
+      />
+    </FormField>
+  );
+  const closingDate = (
+    <FormField label="Closing date" htmlFor="pf-date" error={errors.purchaseDate?.message}>
+      <Input id="pf-date" type="date" max={today} {...register("purchaseDate")} />
+    </FormField>
+  );
+  const savedType = property?.buildingType ?? null;
 
   return (
     <Modal
@@ -199,7 +154,7 @@ export function PropertyFormModal({ property, onClose, onCreated }: PropertyForm
         {formErrors.length > 0 && <InlineError title={formErrors.join(". ")} className="md:col-span-2" />}
 
         <FormField label="Name" htmlFor="pf-name" required error={errors.name?.message} className="md:col-span-2">
-          <Input id="pf-name" autoFocus {...register("name")} />
+          <Input id="pf-name" autoFocus={!section} {...register("name")} />
         </FormField>
         <FormField label="Street" htmlFor="pf-street" required error={errors.street?.message} className="md:col-span-2">
           <Input id="pf-street" autoComplete="street-address" {...register("street")} />
@@ -223,26 +178,8 @@ export function PropertyFormModal({ property, onClose, onCreated }: PropertyForm
             ))}
           </Select>
         </FormField>
-        <FormField label="Property value" htmlFor="pf-value" required error={errors.propertyValue?.message}>
-          <Controller
-            control={control}
-            name="propertyValue"
-            render={({ field }) => (
-              <CurrencyInput id="pf-value" name={field.name} value={field.value} onChange={field.onChange} onBlur={field.onBlur} />
-            )}
-          />
-        </FormField>
-        <FormField label="Acquisition date" htmlFor="pf-date" required error={errors.acquisitionDate?.message}>
-          <Input id="pf-date" type="date" {...register("acquisitionDate")} />
-        </FormField>
-        <FormField
-          label="Year built"
-          htmlFor="pf-year"
-          error={errors.yearBuilt?.message}
-          help={`Optional. ${MIN_YEAR_BUILT} to ${maxYearBuilt(todayUTC())}.`}
-        >
-          <Input id="pf-year" inputMode="numeric" maxLength={4} placeholder="e.g. 1998" autoComplete="off" {...register("yearBuilt")} />
-        </FormField>
+        {!isEdit && showMoney && moneyField("purchasePrice", "Purchase price", "pf-price")}
+        {!isEdit && closingDate}
         {showUnitCount && (
           <FormField
             label="Number of units"
@@ -256,6 +193,76 @@ export function PropertyFormModal({ property, onClose, onCreated }: PropertyForm
         <FormField label="Description" htmlFor="pf-description" error={errors.description?.message} className="md:col-span-2">
           <Textarea id="pf-description" {...register("description")} />
         </FormField>
+
+        {isEdit && (
+          <FormSection title="Details" focusOnOpen={section === "details"}>
+            <FormField label="Square feet" htmlFor="pf-sqft" error={errors.squareFeet?.message}>
+              <Input id="pf-sqft" inputMode="numeric" autoComplete="off" placeholder="e.g. 3150" {...register("squareFeet")} />
+            </FormField>
+            <FormField label="Lot size" htmlFor="pf-lot" error={errors.lotSizeSqft?.message} help="In square feet">
+              <Input id="pf-lot" inputMode="numeric" autoComplete="off" placeholder="e.g. 8712" {...register("lotSizeSqft")} />
+            </FormField>
+            <FormField label="Bedrooms" htmlFor="pf-beds" error={errors.bedrooms?.message}>
+              <Input id="pf-beds" inputMode="numeric" autoComplete="off" {...register("bedrooms")} />
+            </FormField>
+            <FormField label="Bathrooms" htmlFor="pf-baths" error={errors.bathrooms?.message} help="Half baths count as 0.5, e.g. 2.5">
+              <Input id="pf-baths" inputMode="decimal" autoComplete="off" {...register("bathrooms")} />
+            </FormField>
+            <FormField
+              label="Building type"
+              htmlFor="pf-building"
+              error={errors.buildingType?.message ?? (buildingTypes.isError ? "Couldn't load the building types." : undefined)}
+              action={
+                buildingTypes.isError ? (
+                  <Button size="sm" variant="ghost" onClick={() => void buildingTypes.refetch()}>
+                    Retry
+                  </Button>
+                ) : undefined
+              }
+            >
+              {/* A new key once the list loads, so the saved type is selected in it. */}
+              <Select key={buildingTypes.data ? "loaded" : "loading"} id="pf-building" disabled={buildingTypes.isPending} {...register("buildingType")}>
+                <option value="">{buildingTypes.isPending ? "Loading..." : "Not set"}</option>
+                {buildingTypes.data?.map((t) => (
+                  <option key={t.key} value={t.key}>
+                    {t.label}
+                  </option>
+                ))}
+                {savedType && !buildingTypes.data?.some((t) => t.key === savedType) && <option value={savedType}>{readableValue(savedType)}</option>}
+              </Select>
+            </FormField>
+            <FormField label="Year built" htmlFor="pf-year" error={errors.yearBuilt?.message} help={`${MIN_YEAR_BUILT} to ${maxYearBuilt(today)}`}>
+              <Input id="pf-year" inputMode="numeric" maxLength={4} placeholder="e.g. 1998" autoComplete="off" {...register("yearBuilt")} />
+            </FormField>
+            <FormField label="County" htmlFor="pf-county" error={errors.county?.message}>
+              <Input id="pf-county" autoComplete="off" {...register("county")} />
+            </FormField>
+            <FormField label="Tax parcel ID" htmlFor="pf-parcel" error={errors.taxParcelId?.message}>
+              <Input id="pf-parcel" autoComplete="off" {...register("taxParcelId")} />
+            </FormField>
+            {!showMoney && closingDate}
+            <FormField label="Zillow link" htmlFor="pf-zillow" error={errors.zillowUrl?.message} help="Starts with https://" className="md:col-span-2">
+              <Input id="pf-zillow" type="url" inputMode="url" autoComplete="off" placeholder="https://www.zillow.com/homedetails/..." {...register("zillowUrl")} />
+            </FormField>
+          </FormSection>
+        )}
+
+        {isEdit && showMoney && (
+          <FormSection title="Value" focusOnOpen={section === "value"}>
+            {moneyField("purchasePrice", "Purchase price", "pf-price")}
+            {closingDate}
+            {moneyField("currentValue", "Current value", "pf-current")}
+            <FormField
+              label="Value as of"
+              htmlFor="pf-asof"
+              error={hasCurrentValue ? errors.currentValueAsOf?.message : undefined}
+              help={hasCurrentValue ? "Leave as is to use today when you change the value." : "Enter a current value first."}
+            >
+              <Input id="pf-asof" type="date" max={today} {...register("currentValueAsOf")} disabled={!hasCurrentValue} />
+            </FormField>
+            {moneyField("annualPropertyTax", "Annual property tax", "pf-tax")}
+          </FormSection>
+        )}
 
         {showManagers && (
           <fieldset className="m-0 flex flex-col gap-2 border-0 p-0 md:col-span-2">

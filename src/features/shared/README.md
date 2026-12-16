@@ -51,7 +51,7 @@ Pieces of the detail pages (`/properties/:id`, `/leases/:id`, `/tenants/:id`, `/
 ## MobileFilters.tsx
 Phone (under md) toolbar pieces; desktop toolbars use only the compact `SortSelect`.
 - `MobileFilters({ count, resultCount, onClear, children })`: 44px "Filters" button with the active count; opens a bottom sheet (`Drawer side="bottom"`) holding `children`, with "Clear filters" and "Show N results". The count and "Clear filters" cover this page's filters only: the property (the sidebar's, app-wide) is labelled "Property (all pages)" in the sheet and is never counted or cleared.
-- `SortSelect({ sort, onSortChange, options, id, compact })`: "Sort by" select for views without column headers (phones, desktop Cards view); writes the same `useClientTable` sort. `compact`: no visible label (aria-label "Sort by"), 224px wide, options read "Sort: Tenant, A to Z", for a desktop toolbar. `SortOption`: key, label, kind (labels "A to Z", "low to high", "soonest first").
+- `SortSelect({ sort, onSortChange, options, id, compact })`: "Sort by" select for views without column headers (phones, desktop Cards view); writes the same `useClientTable` sort. `compact`: no visible label (aria-label "Sort by"), 224px wide, options read "Sort: Tenant, A to Z", for a desktop toolbar. `SortOption`: key, label, kind (labels "A to Z", "low to high", "soonest first"), optional `directions` with other words (Closing date: "oldest first" / "newest first").
 - `FilterGroup({ label, children })`: a labelled block in the sheet for a control that isn't one field (status segments, a chip).
 
 ## columnVisibility.ts

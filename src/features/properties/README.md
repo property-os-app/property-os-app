@@ -3,15 +3,16 @@
 Properties: the list page (Cards / Table), the detail page, the add / edit modal and manager assignment. Properties ignore the sidebar property scope on purpose (only Units, Leases and Rent Roll use it).
 
 ## keys.ts
-- `propertyKeys`: `all`, `list`, `detail(id)`, `managers(id)` (managers sit under the detail key).
+- `propertyKeys`: `all`, `list`, `valueSummary`, `buildingTypes` (outside the `all` prefix: it never changes), `detail(id)`, `managers(id)` (managers sit under the detail key).
 - `managerKeys`: `all` (GET /managers, and the prefix of every manager query), `access(userId)` (GET /managers/:userId/access, used by Settings).
 
 ## hooks.ts
-- `useProperties()`: GET /properties (OWNER all, manager assigned); each property has `unitCount` and `managers` ({ id, name }). Also used by the scope picker.
+- `useProperties()`: GET /properties (OWNER all, manager assigned); each property has `unitCount`, `occupiedUnitCount` and `managers` ({ id, name }). Never sends `sort` / `order`: the list sorts in the browser. Also used by the scope picker.
 - `useProperty(id)`: GET /properties/:id (404 = missing or not visible).
 - `usePropertyManagers(id)`: GET /properties/:id/managers, with emails (only the Managers card uses it).
 - `useManagers()`: GET /managers, only runs for OWNER.
-- `useCreateProperty()`, `useUpdateProperty()`, `useDeleteProperty()`: POST / PATCH / DELETE; refresh the list, detail and manager counts.
+- `usePropertyValueSummary()`: GET /properties/value-summary, only runs for OWNER. `useBuildingTypes()`: GET /properties/building-types, cached for the session.
+- `useCreateProperty()`, `useUpdateProperty()`, `useDeleteProperty()`: POST / PATCH / DELETE; refresh the list, the value summary, the detail and manager counts. Unit and lease saves refresh the properties too (`occupiedUnitCount`).
 - `useAssignManager(propertyId)`, `useRemoveManager(propertyId)`: POST / DELETE managers; refresh that property (detail and its managers), the property list (managers are embedded) and the manager list.
 - `usePropertyPhoto()`: `{ id, form }`: PUT /properties/:id/photo (multipart `photoForm`), or DELETE with `form: null`. Puts the returned property (new `photoUrl` or null) in the detail cache and refreshes the list.
 
@@ -25,24 +26,57 @@ Numbers the frontend computes (money in integer cents). The API gives only `unit
 - `buildUnitRows`, `UnitRow`, `needsAttention`, `primaryTenantName`: units of one property with their active / draft lease (sorted with `compareNatural`).
 
 ## PropertiesPage.tsx
-- `PropertiesPage`: /properties. Unit totals and managers from each property; GET /units only for counts by status, GET /leases (ACTIVE) for rent. PageHeader, 4 KPIs, toolbar (search, Type, Manager for OWNER, then at the right a compact "Sort: ..." select in Cards view and the Cards / Table `ViewToggle`, saved with `useListView("properties", "cards")`), loading / empty / error / no-results states, client paging. Search, filters, sort and page live in the URL (`useClientTable` `inUrl`): `?q=&type=&manager=&sort=&page=`; a manager id is kept while the managers load and dropped only if it isn't in the loaded list. Add property uses `useAddPropertyFlow`. With no properties: only the header and `NoProperties` (no KPIs, toolbar or header button). KPIs show a Dash when loading failed. Phones (under md): always the list cards (the Cards / Table toggle is hidden, the saved choice is kept; the big `PropertyCard` is desktop only), search plus a "Filters" sheet with Type, Manager (OWNER) and Sort by.
+- `PropertiesPage`: /properties. KPIs: the Owner gets `ValueSummaryCards` and Occupancy; a manager gets Total properties, Total units and Occupancy. GET /units only for counts by status, GET /leases (ACTIVE) for rent. Toolbar: search, Type, Manager (OWNER), then at the right a compact "Sort: ..." select in Cards view and the Cards / Table `ViewToggle` (`useListView("properties", "cards")`). Sorting, search, filters and paging run in the browser and live in the URL (`useClientTable` `inUrl`): `?q=&type=&manager=&sort=value-desc&page=`; newest first without a sort (`propertySorts`). When the toolbar is full (Cards view at 1280) the sort and the toggle move to a second row together. The photo area of the cards shows only when at least one property has a photo. Edit property from a card or row opens `PropertyFormModal` here. Add property uses `useAddPropertyFlow`. With no properties: only the header and `NoProperties`. Phones: always the list cards, search plus a "Filters" sheet with Type, Manager (OWNER) and Sort by.
+
+## propertySorts.ts
+- `propertySorts(showMoney)`: `sorts` for `useClientTable` and `options` for `SortSelect`, with the same keys: name, purchaseDate (Closing date), value (Current value), gain, purchasePrice, squareFeet, yearBuilt, units, occupancy. value, gain and purchasePrice are Owner only: for a manager they don't exist, so one in the URL is ignored.
+- Tests: `propertySorts.test.ts`.
+
+## ValueSummary.tsx
+- `ValueSummaryCards`: Owner only, the KPI cards Total purchase price, Total current value ("3 of 7 properties have values (4 without)") and Total gain. Loads and fails on its own; filters don't change it.
+
+## gainInfo.ts, Gain.tsx
+- `gainInfo(change, percent)`: direction, text without a minus sign and the spoken text ("Up ..." / "Down ..."); "No change" for $0, null when unknown.
+- `Gain({ change, percent, chip })`: "▲ $14,500.00 (3.5%)" green, "▼ ..." red, "No change" grey, nothing for null. Use it for every gain.
+- Tests: `gainInfo.test.ts`.
+
+## facts.ts
+- `homeStats` (beds / baths / sqft that are set; 0 beds counts), `factsLine` ("2 beds · 2.5 baths · 3,150 sqft · built 1925 · Rensselaer County"), `occupancyText` ("3 of 4 units occupied"), `buildingTypeLabel(types, key)`, `propertyTags(property, types)` (property type, building type, beds; a repeated name shows once), `detailsSet` (how many details are filled in), `formatCount` ("8,712").
+- Tests: `facts.test.ts`.
+
+## PropertyTags.tsx
+- `PropertyTags({ property, onPhoto })`: those tags as small neutral badges (up to 3); used on the cards (on the photo, else on top; on phones next to the status) and the property page header, not in the table.
+
+## ZillowLink.tsx
+- `ZillowLink({ property, iconOnly })`: "Open on Zillow" (or only its icon) in a new tab with `noopener noreferrer`; nothing without an https link.
+
+## PropertyRowMenu.tsx
+- `PropertyRowActions`: the actions of a card or row: the Zillow icon and the ⋮ (View property, Edit property with `property.edit`). Delete is only on the property page.
 
 ## AddPropertyFlow.tsx
 - `useAddPropertyFlow()`: `{ open, modals }`. `open()` shows PropertyFormModal; after a create with a "Number of units" it runs the "Add unit 1 of N" chain (`UnitFormModal`, a new key per step). The page renders `modals` once, so the chain survives the page leaving its no-properties state. Used by Dashboard, Properties, Units, Leases and Rent Roll.
 
 ## PropertyCard.tsx
-- `PropertyCard`: the clickable card of the Cards view (passes `from: "properties"`). `PropertyCardSkeleton`: its loading shape.
-- `PropertyImage({ property, className, children })`: the cover photo (`photoUrl`, cover-cropped, alt = property name) with the type badge; a neutral block with a building icon when there is no photo or the image fails to load (a new URL gets a fresh try). `children` go on top. `ManagerLine`: "Name, Property Manager" / "Name +2" / "No manager assigned".
-- `PropertyRow`: one property plus its counts by status, occupancy and rent (units total and managers are read from the property).
+- `PropertyCard({ row, showPhoto, showMoney, onEdit })`: the card of the Cards view. A link stretched over it opens the property (`from: "properties"`); `PropertyRowActions` sit above it. Facts line, Occupied X/Y, Occupancy, Monthly rent, Vacant; Owner: current value with a gain chip and the purchase price; closing date for everyone. `PropertyCardSkeleton`: its loading shape.
+- `PropertyImage({ property, className, children })`: the cover photo (`photoUrl`, cover-cropped, alt = property name); a neutral block with a building icon when there is no photo or the image fails to load. `children` go on top. `ManagerLine`: "Name, Property Manager" / "Name +2" / "No manager assigned".
+- `PropertyRow`: one property plus its counts by status, occupancy and rent.
 
 ## PropertiesTable.tsx
-- `PropertiesTable`: the Table view (rows and cards pass `from: "properties"`; DataTable; Name with "Type · address" under it, Units, Occupancy, Monthly rent, Managers, Value; Name, Units, Occupancy, Value sortable; row opens the detail). On phones a `CardList`: name, address, property status badge, Units / Occupancy / Type, Monthly rent; the card links to the detail page.
+- `PropertiesTable`: the Table view (DataTable; a row opens the detail). Columns that belong together share one, with one sort each in the header (`MergedSortHeader`). Owner: Name, Sqft · Built, Units · Occupancy, Price · Closing, Value · Gain, actions; from 1440px also Monthly rent. Manager: Name, Beds/baths, Sqft · Built, Units · Occupancy, Monthly rent, Closing date, actions; from 1440px also County. No sideways scroll from 1280px. Phones: a `CardList` with the same facts, value and gain, and actions.
 
 ## PropertyDetailPage.tsx
-- `PropertyDetailPage`: /properties/:id. One line on top, "[←] Properties › {name} [✕]" (`BackBreadcrumb`; the ✕ and Esc do what the arrow does): with `PropertyPageState` `from: "properties"` (list cards and rows) back goes back in history and keeps the list's filters and search, else it opens /properties. Unit rows open the unit page with `from: "property"` and the property, so its Back returns here (to the Units tab: the tab is in ?tab=, `useTabParam`). Tiles from `features/shared/DetailParts`, header card (KPI tiles, `unitCount`, embedded managers, tabs), Overview (left: "Property" card with Type, Address (Copy), Acquired, Year built ("Not set" when empty) and Value (full width) tiles and Edit with `property.edit`, Description soft box (hidden when empty), units needing attention; right: Managers), Units and Documents (`DocumentsPanel`, upload and delete with `property.edit`) tabs, the cover photo with Change / Remove photo (`PropertyPhoto`), "Edit property" in the header (`property.edit`: owner, or a manager with `properties.edit`; "Edit" on the Property card) / Delete property in the ⋮ (owner only), "Add unit" (primary, `unit.create`), unit rows (Units needing attention and the Units tab) open the unit page, rows on the Units tab also have the ⋮ menu (`UnitRowMenu`: View, Edit with `unit.edit`, Delete with `unit.delete`; same modal and dialog as the unit page), "Property not found" on 404. Sets the page title to the property name. On phones the header buttons go under the name and fill the width (44px).
+- `PropertyDetailPage`: /properties/:id. On top "[←] Properties › {name} [✕]" (`BackBreadcrumb`): with `PropertyPageState` `from: "properties"` back goes back in history and keeps the list's filters, else it opens /properties. Sets the page title. "Property not found" on 404.
+- Header card: the photo at full width only when there is one; the tags (`PropertyTags`) and the buttons "Edit property" (`property.edit`), "Add unit" (primary, `unit.create`) and the ⋮ (Add / Change photo, Remove photo, Delete property); then the big line and beds | baths | sqft (`HomeStats`, hidden when none is set). The big line (`Headline`) is the current value, or the purchase price, with the name and address under it; without a value, and for managers, the name is the big line.
+- Overview: left `PropertyDetailsCard`, Description, Units needing attention; right `PropertyValueCard` (`property.value`: Owner) and Managers. Units and Documents tabs (?tab=, `useTabParam`). Unit rows open the unit page with `from: "property"`; on the Units tab they also have the ⋮ (`UnitRowMenu`).
+
+## PropertyDetailsCard.tsx
+- `PropertyDetailsCard`: icon tiles for the details that are set (building type, year built, lot size, county, occupancy, monthly rent, tax parcel ID; Owner: value per sqft and annual property tax; manager: closing date and "Open on Zillow"). "Edit details", or "Add details" while fewer than 2 are set; both open Edit property at Details.
+
+## PropertyValueCard.tsx
+- `PropertyValueCard`: Owner only: current value with its "As of" date and gain, purchase price, closing date, "Open on Zillow", and "Edit value" / "Add value" (opens Edit property at Value).
 
 ## PropertyPhoto.tsx
-- `PropertyPhoto({ property, canEdit })`: the page header photo with "Add photo" / "Change photo" (hidden file input, `checkFile(PHOTO_RULE)` first: JPEG, PNG, WebP, max 5 MB) and "Remove photo" (ConfirmDialog) for `property.edit`; "Uploading..." over the image; errors as toasts.
+- `usePropertyPhotoActions(property)`: the menu `items` "Add photo" / "Change photo" (checked with `checkFile(PHOTO_RULE)` first: JPEG, PNG, WebP, max 5 MB) and "Remove photo" (ConfirmDialog), `uploading`, and `elements` (hidden file input and dialog) to render once. Errors as toasts.
 
 ## PropertyUnitsTable.tsx
 - `PropertyUnitsTable`: units with tenant, rent, lease and status (expiring leases show "Expiring"); 25 per page; optional `onRowClick` and `menu` (the ⋮ of a row or card). On phones flat cards inside the parent card (unit, type · sq ft, status, Tenant / Lease, Rent); the card is a button that opens the unit page. A null listed rent shows "Not set"; a null floor area is left out.
@@ -54,7 +88,11 @@ Numbers the frontend computes (money in integer cents). The API gives only `unit
 - `MIN_YEAR_BUILT` (1600), `maxYearBuilt(today)`: this UTC year + 5. `yearBuiltError(text, today)`: the form message or null ("" is fine). `yearBuiltValue(text)`: number or null.
 - Tests: `yearBuilt.test.ts` (limits, decimals, text, empty).
 
+## propertyForm.ts
+- The form without its UI: `makePropertySchema(original?, today?)` (limits from rules.md; dates not after today, UTC), `propertyFormDefaults`, `PROPERTY_FIELDS` (for server errors), `propertyCreateBody` and `propertyUpdateBody(values, property, { money })`: only changed fields, null when cleared, and with `money: false` (a manager) never an Owner-only key, because the API answers 403 even for null. `currentValueAsOf` is sent only when the user picked another date and there is a current value.
+- Tests: `propertyForm.test.ts`.
+
 ## PropertyFormModal.tsx
-- `PropertyFormModal`: add / edit modal (react-hook-form + zod). Acquisition date is "YYYY-MM-DD" in and out (kept as it is). Trims text, US state / ZIP format (on edit only when changed), optional "Year built" (whole year from 1600 to this UTC year + 5, `yearBuilt.ts`; create leaves it out when empty), PATCH sends only changed fields (`description` and `yearBuilt` null when cleared), property value more than $0 and at most $9,999,999,999.99, "Assign managers" on create only with `manager.assign` (owner; a manager sending `managerIds` gets 403, and is assigned to the new property automatically), "Number of units" (0–200, not sent) on create only with `unit.create`, `onCreated(property, unitCount)`, server errors under fields or at the top, "Discard changes?" on close. Mount it only while open.
+- `PropertyFormModal`: add / edit modal (react-hook-form + zod). Add: the basics, purchase price (Owner), closing date, "Number of units" (0–200, not sent; `unit.create`) and "Assign managers" (`manager.assign`). Edit: the basics, Details, and Value (Owner; a manager has the closing date under Details). `section` ("details" / "value") scrolls there and focuses its first field. `onCreated(property, unitCount)`, server errors under fields or at the top, "Discard changes?" on close. Mount it only while open.
 
 The desktop Cards view uses the design system `CardGrid` (equal-width columns; long text never widens a card).
