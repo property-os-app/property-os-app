@@ -10,7 +10,7 @@ Units: the /units list, the unit page (/units/:id), the add / edit modal and del
 - `useUnit(id)`: GET /units/:id (404 when not visible). Used by the unit page.
 - `useCreateUnit()`: POST /units. Adds the new unit to the cached lists at once (the next step of an Add unit chain sees it for the duplicate check), then refreshes.
 - `useUpdateUnit()`: PATCH /units/:id. Refreshes units and leases (leases embed the unit number).
-- `useDeleteUnit()`: DELETE /units/:id (owner, or a manager with `units.delete`). 409 while the unit has any lease (even DRAFT) or maintenance tickets; the message says which.
+- `useDeleteUnit()`: DELETE /units/:id (owner, or a manager with `units.delete`). Refreshes units and properties (`unitCount`). 409 while the unit has any lease (even DRAFT) or maintenance tickets; the message says which.
 
 ## stats.ts
 - `UnitListRow`, `buildUnitListRows(units, activeLeases, propertyNames)`: rows with the ACTIVE lease and property name, sorted vacant / maintenance, reserved, occupied, then property name, then unit number.
@@ -28,7 +28,10 @@ Units: the /units list, the unit page (/units/:id), the add / edit modal and del
 - `UnitsPage`: /units. PageHeader with "Add unit", 4 KPIs, toolbar (search, Property select bound to the scope, status segments with counts), table with all states, add / edit modals and delete dialog. A row or card opens the unit page with `from: "units"` (Back returns with the filters and search). Desktop: Cards / Table toggle at the right end of the toolbar (`ViewToggle`, saved per page with `useListView("units", "table")`, default Table); Cards view shows the phone cards in a grid (`UnitsTable cards`) with a compact "Sort: ..." select (no column headers there).  Search, filters, sort and page live in the URL (`useClientTable` `inUrl`): `?q=&status=&sort=&page=`. With no properties (GET /properties returned []) the page shows only the header and `NoProperties` (owner: Add property via `useAddPropertyFlow`). KPIs show a Dash when loading failed. Phones (under md): search plus a "Filters" sheet with Property (all pages), the status segments and Sort by; the count and "Clear filters" leave the app-wide property alone.
 
 ## UnitsTable.tsx
-- `UnitsTable`: the list DataTable (Unit with the property under it, Layout with the sq ft under it, Listed rent, Current rent, Tenant with "Ends {date}" under it, Status; Unit, Listed rent, Current rent sortable; kebab with Edit / Delete when allowed). Row click calls `onOpen`. On phones a `CardList`: "Unit 4B", property · layout, unit status, Tenant / Lease ends / Listed rent, Current rent, same kebab; the card is a button that opens the drawer. With `cards` (desktop Cards view) the same cards in a 1 / 2 / 3-column grid (`CardList grid`). A null listed rent shows "Not set"; a null floor area is left out. Its cards (phones and the Cards view) are real links to the unit page (`from: "units"`; Ctrl / middle click opens a new tab); table rows open it on click.
+- `UnitsTable`: the list DataTable (Unit with the property under it, Layout with the sq ft under it, Listed rent, Current rent, Tenant with "Ends {date}" under it, Status; Unit, Listed rent, Current rent sortable; `UnitRowMenu` at the end). Row click calls `onOpen`. On phones a `CardList`: "Unit 4B", property · layout, unit status, Tenant / Lease ends / Listed rent, Current rent, same kebab; the card is a button that opens the drawer. With `cards` (desktop Cards view) the same cards in a 1 / 2 / 3-column grid (`CardList grid`). A null listed rent shows "Not set"; a null floor area is left out. Its cards (phones and the Cards view) are real links to the unit page (`from: "units"`; Ctrl / middle click opens a new tab); table rows open it on click.
+
+## UnitRowMenu.tsx
+- `UnitRowMenu`: the ⋮ menu of a unit row or card, here and on the property's Units tab: View unit, Edit unit, Delete unit. A missing handler hides its item (no permission); no items, no ⋮.
 
 ## origin.ts
 - `UnitOrigin`, `UnitPageState`: the router state of every link into /units/:id (`from` "units", "property" with `{ id, name }`, "lease" with `{ id, number }`, "rent-roll").

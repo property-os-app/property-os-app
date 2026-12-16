@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { Dash, Num, Small } from "@/components/atoms";
 import { ListCard, StatusBadge } from "@/components/molecules";
 import { CardList, DataTable, Pagination, type Column, type DataTableProps } from "@/components/organisms";
@@ -55,13 +56,18 @@ const columns: Column<UnitRow>[] = [
   { key: "status", header: "Status", cell: statusBadge },
 ];
 
-type Props = Pick<DataTableProps<UnitRow>, "state" | "empty" | "error" | "onRowClick"> & { rows: UnitRow[]; caption: string };
+type Props = Pick<DataTableProps<UnitRow>, "state" | "empty" | "error" | "onRowClick"> & {
+  rows: UnitRow[];
+  caption: string;
+  /** The ⋮ menu of a row or card (UnitRowMenu). Omit for no actions column. */
+  menu?: (row: UnitRow) => ReactNode;
+};
 
 /**
  * Units of one property with their lease (Overview "Units needing attention" and the Units tab). 25 per page.
- * Row / card opens the unit page. On phones: flat cards inside the parent card.
+ * Row / card opens the unit page; `menu` adds the ⋮ at the end. On phones: flat cards inside the parent card.
  */
-export function PropertyUnitsTable({ rows, state, empty, error, caption, onRowClick }: Props) {
+export function PropertyUnitsTable({ rows, state, empty, error, caption, onRowClick, menu }: Props) {
   const table = useClientTable({ rows });
   const isMobile = useIsMobile();
   const footer = table.showPagination ? (
@@ -92,6 +98,7 @@ export function PropertyUnitsTable({ rows, state, empty, error, caption, onRowCl
               { label: "Tenant", value: primaryTenantName(r.active) ?? <Dash /> },
               { label: "Lease", value: leaseText(r) },
             ]}
+            actions={menu?.(r)}
           />
         )}
       />
@@ -99,7 +106,7 @@ export function PropertyUnitsTable({ rows, state, empty, error, caption, onRowCl
   }
   return (
     <DataTable
-      columns={columns}
+      columns={menu ? [...columns, { key: "actions", header: <span className="sr-only">Actions</span>, width: 56, cell: menu }] : columns}
       rows={table.pageRows}
       rowKey={(r) => r.unit.id}
       onRowClick={onRowClick}

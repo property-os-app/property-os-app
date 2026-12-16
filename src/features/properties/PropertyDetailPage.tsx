@@ -26,8 +26,11 @@ import { NotSet } from "@/features/shared/Missing";
 import { useUnits } from "@/features/units/hooks";
 import { useTabParam } from "@/features/shared/detailNav";
 import type { UnitPageState } from "@/features/units/origin";
+import { UnitDeleteDialog } from "@/features/units/UnitDeleteDialog";
 import { UnitFormModal } from "@/features/units/UnitFormModal";
+import { UnitRowMenu } from "@/features/units/UnitRowMenu";
 import type { Property } from "@/types/property";
+import type { Unit } from "@/types/unit";
 
 type Tab = "overview" | "units" | "documents";
 const TABS: Tab[] = ["overview", "units", "documents"];
@@ -114,6 +117,8 @@ function PropertyDetail({ property }: { property: Property }) {
   const [editing, setEditing] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [addingUnit, setAddingUnit] = useState(false);
+  const [editingUnit, setEditingUnit] = useState<Unit | null>(null);
+  const [deletingUnit, setDeletingUnit] = useState<Unit | null>(null);
   const openUnit = (unitId: string) =>
     void navigate(`/units/${encodeURIComponent(unitId)}`, { state: { from: "property", property: { id: property.id, name: property.name } } satisfies UnitPageState });
   const canAddUnit = can(user, "unit.create");
@@ -309,6 +314,14 @@ function PropertyDetail({ property }: { property: Property }) {
             caption="Units"
             rows={rows}
             onRowClick={(r) => openUnit(r.unit.id)}
+            menu={({ unit }) => (
+              <UnitRowMenu
+                unit={unit}
+                onView={() => openUnit(unit.id)}
+                onEdit={can(user, "unit.edit") ? () => setEditingUnit(unit) : undefined}
+                onDelete={can(user, "unit.delete") ? () => setDeletingUnit(unit) : undefined}
+              />
+            )}
             state={tableState}
             error={tableError}
             empty={{ title: "No units yet", description: "This property has no units." }}
@@ -318,6 +331,8 @@ function PropertyDetail({ property }: { property: Property }) {
 
       {editing && <PropertyFormModal property={property} onClose={() => setEditing(false)} />}
       {addingUnit && <UnitFormModal defaultPropertyId={property.id} onClose={() => setAddingUnit(false)} />}
+      {editingUnit && <UnitFormModal unit={editingUnit} onClose={() => setEditingUnit(null)} />}
+      <UnitDeleteDialog unit={deletingUnit} propertyName={property.name} onClose={() => setDeletingUnit(null)} />
       <ConfirmDialog
         open={deleting}
         onOpenChange={setDeleting}

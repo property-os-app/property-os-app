@@ -21,6 +21,24 @@ export interface MenuItem {
 export function KebabMenu({ items, label = "More actions", className, trigger }: { items: MenuItem[]; label?: string; className?: string; trigger?: React.ReactNode }) {
   const [open, setOpen] = React.useState(false);
   const ref = React.useRef<HTMLDivElement>(null);
+  const panelRef = React.useRef<HTMLDivElement>(null);
+  // The panel is a popover (top layer), so a table's scroll box or a card never cuts it off. Under the button, or above it when there is no room.
+  React.useLayoutEffect(() => {
+    const panel = panelRef.current;
+    if (!open || !ref.current || !panel) return;
+    panel.showPopover();
+    const button = ref.current.getBoundingClientRect();
+    const { width, height } = panel.getBoundingClientRect();
+    const below = button.bottom + 4;
+    const above = button.top - 4 - height;
+    panel.style.top = `${below + height > window.innerHeight && above >= 0 ? above : below}px`;
+    panel.style.left = `${Math.max(8, button.right - width)}px`;
+    // It doesn't follow the button, so scrolling or resizing the page closes it.
+    const close = () => setOpen(false);
+    window.addEventListener("scroll", close, true);
+    window.addEventListener("resize", close);
+    return () => { window.removeEventListener("scroll", close, true); window.removeEventListener("resize", close); };
+  }, [open]);
   React.useEffect(() => {
     if (!open) return;
     const onDoc = (e: MouseEvent) => { if (!ref.current?.contains(e.target as Node)) setOpen(false); };
@@ -39,7 +57,7 @@ export function KebabMenu({ items, label = "More actions", className, trigger }:
         <Button variant="ghost" size="sm" iconOnly aria-label={label} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((o) => !o)} icon={<MoreVertical size={16} strokeWidth={1.5} />} className="max-md:size-11" />
       )}
       {open && (
-        <div role="menu" className="absolute right-0 z-30 mt-1 flex min-w-[200px] flex-col rounded-card border border-border-subtle bg-overlay p-1.5 shadow-overlay">
+        <div ref={panelRef} popover="manual" role="menu" className="fixed inset-auto m-0 flex min-w-[200px] flex-col rounded-card border border-border-subtle bg-overlay p-1.5 shadow-overlay">
           {items.map((it) => (
             <button
               key={it.label}

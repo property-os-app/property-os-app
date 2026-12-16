@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiFetch } from "@/lib/api";
 import { leaseKeys } from "@/features/leases/keys";
+import { propertyKeys } from "@/features/properties/keys";
 import { unitKeys } from "@/features/units/keys";
 import type { Unit, UnitCreateBody, UnitUpdateBody } from "@/types/unit";
 
@@ -51,13 +52,14 @@ export function useUpdateUnit() {
   });
 }
 
-/** DELETE /units/:id (OWNER, or a manager with units.delete). 409 while the unit has any lease (even DRAFT) or maintenance tickets; the message says which. */
+/** DELETE /units/:id (OWNER, or a manager with units.delete). 409 while the unit has any lease (even DRAFT) or maintenance tickets; the message says which. Refreshes units, and properties (they embed unitCount). */
 export function useDeleteUnit() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (id: string) => apiFetch<Unit>(`/units/${encodeURIComponent(id)}`, { method: "DELETE" }),
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: unitKeys.all });
+      void qc.invalidateQueries({ queryKey: propertyKeys.all });
     },
   });
 }
