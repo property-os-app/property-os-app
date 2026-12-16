@@ -5,10 +5,8 @@ import { plural, unitLabel } from "@/lib/labels";
 
 export interface RentReminderInput {
   tenantName: string;
-  /** Primary tenant: the To address. */
+  /** Main tenant: the To address. Co-tenants are never on this email. */
   email: string | null | undefined;
-  /** Co-tenants' emails (CC). */
-  cc?: string[];
   phone: string | null | undefined;
   propertyName: string;
   unitNumber: string;
@@ -46,6 +44,6 @@ export function rentReminderLinks(p: RentReminderInput): RentReminderLinks {
   return {
     firstName: name,
     tel: telHref(p.phone),
-    mailto: mailtoHref({ to: p.email, cc: p.cc, subject: `Rent reminder – ${place}`, body }),
+    mailto: mailtoHref({ to: p.email, subject: `Rent reminder – ${place}`, body }),
   };
 }

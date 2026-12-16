@@ -196,7 +196,7 @@ export function PartiesStep(ctx: StepContext) {
       )}
 
       <FormField
-        label="Primary tenant"
+        label="Main tenant"
         htmlFor="lw-primary"
         help={closed ? undefined : "Required to activate."}
         error={errors.primaryTenantId?.message}
@@ -534,7 +534,7 @@ export function ReviewStep({ form, closed, units, unitLine, lookupTenant, templa
         labelWidth={150}
         items={[
           { label: "Unit", value: unit ? `${unitLabel(unit.unitNumber)}` : unitLine || <Dash /> },
-          { label: "Primary tenant", value: v.primaryTenantId ? (lookupTenant(v.primaryTenantId)?.fullName ?? <Dash />) : <Dash /> },
+          { label: "Main tenant", value: v.primaryTenantId ? (lookupTenant(v.primaryTenantId)?.fullName ?? <Dash />) : <Dash /> },
           { label: "Co-tenants", value: coNames.length > 0 ? coNames.join(", ") : <Dash /> },
           {
             label: "Term",

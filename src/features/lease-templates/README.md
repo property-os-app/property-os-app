@@ -28,7 +28,7 @@ Pure text helpers (unit-tested).
 - `insertBlockField(text, start, end, token)`: a block field or page break on its own line with a blank line before and after (added only when missing): on a blank line right there, otherwise after the paragraph, list, table or quote the cursor is in. Never replaces a selection.
 - `splitPageBreaks(body)`: the text cut at each `{{ pageBreak }}` line, for `TemplateBodyView`.
 - `mergeToken(key)`: "{{key}}". `mergeKeysIn(body)`: keys used, once each. `unknownMergeKeys(body, fields)`: keys not in the catalog.
-- `groupMergeFields(fields, query)`: fields by group (API order), filtered by label, key, group or sample. `MergeFieldGroup`.
+- `groupMergeFields(fields, query)`: fields by group (API order), filtered by label, key, group or sample; the API's "Primary tenant" group shows as "Main tenant". `MergeFieldGroup`.
 - `MAX_BODY_LENGTH`: 50,000.
 
 ## editorForm.ts

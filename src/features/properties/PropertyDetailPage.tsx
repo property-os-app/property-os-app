@@ -4,7 +4,7 @@ import { Building2, Pencil, Plus, Trash2 } from "lucide-react";
 import { Button, Display, FitNumber, H1, Overline, Skeleton, Small } from "@/components/atoms";
 import { Card, CardHeader, EmptyState, InlineError, KebabMenu, SectionCard, Tabs, toast, type MenuItem } from "@/components/molecules";
 import { ConfirmDialog } from "@/components/organisms";
-import { usePageTitle } from "@/app/pageTitle";
+import { usePageNav, usePageTitle } from "@/app/pageTitle";
 import { ApiError, errorText } from "@/lib/api";
 import { formatCurrency } from "@/lib/format";
 import { plural } from "@/lib/labels";
@@ -29,6 +29,7 @@ import { BackBreadcrumb } from "@/features/shared/DetailParts";
 import { textLink } from "@/features/shared/linkClass";
 import { useUnits } from "@/features/units/hooks";
 import { useTabParam } from "@/features/shared/detailNav";
+import { byPropertyCrumb } from "@/features/tenants/origin";
 import type { UnitPageState } from "@/features/units/origin";
 import { UnitDeleteDialog } from "@/features/units/UnitDeleteDialog";
 import { UnitFormModal } from "@/features/units/UnitFormModal";
@@ -39,18 +40,19 @@ import type { Unit } from "@/types/unit";
 type Tab = "overview" | "units" | "documents";
 const TABS: Tab[] = ["overview", "units", "documents"];
 
-/** Router state from the Properties list (cards and table): back goes back in history, so its filters and search stay. */
+/** Router state from the Properties list (cards and table) or the tenants By property view: back goes back in history, so its filters and search stay. */
 export interface PropertyPageState {
-  from?: "properties";
+  from?: "properties" | "tenants";
 }
 
 const propertiesCrumb = { label: "Properties", to: "/properties" };
 
-/** [←] Properties › Current. Opened directly (no `from`), the arrow opens /properties. */
+/** [←] Properties (or Tenants, with `from: "tenants"`) › Current. Opened directly (no `from`), the arrow opens /properties. */
 function PageTop({ current }: { current: ReactNode }) {
   const location = useLocation();
   const from = (location.state as PropertyPageState | null)?.from;
-  return <BackBreadcrumb parent={propertiesCrumb} current={current} backInHistory={from === "properties"} />;
+  usePageNav(from === "tenants" ? "tenants" : "properties");
+  return <BackBreadcrumb parent={from === "tenants" ? byPropertyCrumb : propertiesCrumb} current={current} backInHistory={Boolean(from)} />;
 }
 
 /** Beds | baths | sqft in big numbers: only the ones that are set, nothing when none are. */

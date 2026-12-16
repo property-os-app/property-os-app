@@ -27,27 +27,19 @@ export const propertyTypeLabels: Record<PropertyType, string> = {
   MIXED_USE: "Mixed use",
 };
 
+/** Bedrooms in words: "Studio", "1 bed" ... "4 beds". */
 export const unitTypeLabels: Record<UnitType, string> = {
   STUDIO: "Studio",
-  ONE_BED: "1 BR",
-  TWO_BED: "2 BR",
-  THREE_BED: "3 BR",
-  FOUR_BED: "4 BR",
+  ONE_BED: "1 bed",
+  TWO_BED: "2 beds",
+  THREE_BED: "3 beds",
+  FOUR_BED: "4 beds",
 };
 
-/** Short bedroom label for layouts: "Studio", "1 bd" ... "4 bd". */
-const unitBedLabels: Record<UnitType, string> = {
-  STUDIO: "Studio",
-  ONE_BED: "1 bd",
-  TWO_BED: "2 bd",
-  THREE_BED: "3 bd",
-  FOUR_BED: "4 bd",
-};
-
-/** Unit layout: "1 bd / 1 ba", "Studio / 1 ba", or "3 bd" when bathrooms is null. */
-export function unitLayout(unitType: UnitType, bathrooms: number | null): string {
-  const beds = unitBedLabels[unitType];
-  return bathrooms === null ? beds : `${beds} / ${bathrooms} ba`;
+/** A unit's beds and baths in words: "2 beds · 1 bath", "Studio", "3 beds" when bathrooms is null. */
+export function unitBedsBaths(unitType: UnitType, bathrooms: number | null): string {
+  const beds = unitTypeLabels[unitType];
+  return bathrooms === null ? beds : `${beds} · ${plural(bathrooms, "bath")}`;
 }
 
 export const unitStatusLabels: Record<UnitStatus, string> = statusLabel.unit;

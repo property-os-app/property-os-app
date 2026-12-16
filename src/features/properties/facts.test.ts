@@ -17,13 +17,16 @@ describe("factsLine", () => {
 
 describe("propertyTags", () => {
   const types = [{ key: "MULTI_FAMILY", label: "Multi family" }, { key: "MIXED_USE", label: "Mixed use" }];
-  it("shows type, building type and beds, in that order and only when set", () => {
-    expect(propertyTags({ propertyType: "RESIDENTIAL", buildingType: "MULTI_FAMILY", bedrooms: 2 }, types)).toEqual(["Residential", "Multi family", "2 beds"]);
-    expect(propertyTags({ propertyType: "COMMERCIAL", buildingType: null, bedrooms: 1 }, types)).toEqual(["Commercial", "1 bed"]);
-    expect(propertyTags({ propertyType: "RESIDENTIAL", buildingType: null, bedrooms: null }, types)).toEqual(["Residential"]);
+  it("shows type and building type, only when set", () => {
+    expect(propertyTags({ propertyType: "RESIDENTIAL", buildingType: "MULTI_FAMILY" }, types)).toEqual(["Residential", "Multi family"]);
+    expect(propertyTags({ propertyType: "COMMERCIAL", buildingType: null }, types)).toEqual(["Commercial"]);
+  });
+  it("never shows beds: those belong to the units", () => {
+    const home = { propertyType: "RESIDENTIAL" as const, buildingType: null, bedrooms: 2 };
+    expect(propertyTags(home, types)).toEqual(["Residential"]);
   });
   it("doesn't say Mixed use twice", () => {
-    expect(propertyTags({ propertyType: "MIXED_USE", buildingType: "MIXED_USE", bedrooms: 2 }, types)).toEqual(["Mixed use", "2 beds"]);
+    expect(propertyTags({ propertyType: "MIXED_USE", buildingType: "MIXED_USE" }, types)).toEqual(["Mixed use"]);
   });
 });
 

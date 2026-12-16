@@ -19,13 +19,13 @@ import type { LeasePageState } from "@/features/leases/LeasePage";
 import { LeaseWizard } from "@/features/leases/LeaseWizard";
 import { LeaseEndModal } from "@/features/leases/LeaseEndModal";
 import { endActionLabel } from "@/features/leases/leaseEnd";
-import { balanceTone, balanceToneClass, balanceValueText, dueNote, dueState, leaseEndsNote } from "@/features/leases/stats";
+import { balanceTone, balanceToneClass, balanceValueText, dueNote, dueState, leaseEndsNote, primaryTenant } from "@/features/leases/stats";
 import { BackBreadcrumb, PageSkeleton, Tile } from "@/features/shared/DetailParts";
 import { useGoBack, useTabParam } from "@/features/shared/detailNav";
 import { textLink } from "@/features/shared/linkClass";
 import { useTenant } from "@/features/tenants/hooks";
 import { tenantParent, type TenantPageState } from "@/features/tenants/origin";
-import { currentLease } from "@/features/tenants/stats";
+import { currentLease, isCoTenant } from "@/features/tenants/stats";
 import { TenantDeleteDialog } from "@/features/tenants/TenantDeleteDialog";
 import { TenantFormModal } from "@/features/tenants/TenantFormModal";
 import { TenantLeasesTab } from "@/features/tenants/TenantLeasesTab";
@@ -56,7 +56,8 @@ function PageTop({ current }: { current: ReactNode }) {
  * /tenants/:id: one tenant. Header card (avatar, name, type and contact, lease and rent badges, Edit / Delete by role,
  * Rent / Balance / Lease ends tiles from the current ACTIVE lease) and Overview / Leases / Documents tabs kept in ?tab=.
  * With an ACTIVE lease and lease.edit, "End lease" (or "Cancel lease" before it starts) in the header and the Current lease card
- * opens the lease page's LeaseEndModal for it; ending refreshes the leases, so the page updates.
+ * (main tenant only) opens the lease page's LeaseEndModal for it; ending refreshes the leases, so the page updates.
+ * A co-tenant is reference only: "Co-tenant on LSE-… · Main tenant: {name}" instead of the tiles; no rent badge, money or End lease.
  */
 export function TenantPage() {
   const { id = "" } = useParams();
@@ -112,18 +113,19 @@ function TenantDetailView({ tenant }: { tenant: TenantDetail }) {
   // The lease being ended: kept while the modal is open, since ending it drops it from `active`.
   const [ending, setEnding] = useState<Lease | null>(null);
 
-  const current = leases.data ? currentLease(leases.data) : undefined;
+  const current = leases.data ? currentLease(leases.data, tenant.id) : undefined;
+  const coTenant = isCoTenant(current, tenant.id);
   const active = current?.status === "ACTIVE" ? current : undefined;
   const canEdit = can(user, "tenant.edit");
   const canDelete = can(user, "tenant.delete");
-  const canEnd = Boolean(active) && can(user, "lease.edit");
+  const canEnd = Boolean(active) && !coTenant && can(user, "lease.edit");
   const endLease = canEnd && active ? () => setEnding(active) : undefined;
   /** Leases opened here go back to this tenant (its Leases tab). */
   const leaseState: LeasePageState = { from: "tenant", tenant: { id: tenant.id, name: tenant.fullName } };
 
   const due = active ? dueState(active) : undefined;
   // The active lease's ledger for its credit (summary.credit, money paid ahead).
-  const ledger = useLedger(active?.id ?? "", { enabled: Boolean(active) });
+  const ledger = useLedger(active?.id ?? "", { enabled: Boolean(active) && !coTenant });
   const credit = creditAmount(ledger.data?.summary);
   const noLease = <span className="text-text-muted">None</span>;
 
@@ -141,7 +143,7 @@ function TenantDetailView({ tenant }: { tenant: TenantDetail }) {
                 <Small className="block wrap-anywhere">{[tenantTypeLabels[tenant.tenantType], tenant.email, tenant.phone].filter(Boolean).join(" · ")}</Small>
                 <div className="flex flex-wrap items-center gap-2 pt-1">
                   {leases.data && <TenantLeaseBadge lease={current} />}
-                  {active && <RentStatusBadge lease={active} />}
+                  {active && !coTenant && <RentStatusBadge lease={active} />}
                 </div>
               </div>
             </div>
@@ -167,22 +169,26 @@ function TenantDetailView({ tenant }: { tenant: TenantDetail }) {
             )}
           </div>
 
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            <Tile label="Rent" loading={leases.isPending} value={active ? formatCurrency(active.rent) : noLease} note={active ? "Current lease" : "No active lease"} />
-            <Tile
-              label="Balance"
-              loading={leases.isPending}
-              value={active ? balanceValueText(active.balance, credit) : noLease}
-              note={credit ? "Paid ahead" : due ? dueNote(due) : "No active lease"}
-              className={due ? balanceToneClass[balanceTone(due, credit)] : undefined}
-            />
-            <Tile
-              label="Lease ends"
-              loading={leases.isPending}
-              value={active ? formatDate(active.endDate) : noLease}
-              note={active ? leaseEndsNote(active) : leases.isError ? "Couldn't load the leases" : "No active lease"}
-            />
-          </div>
+          {coTenant && current ? (
+            <CoTenantLine lease={current} from={{ from: "tenant", tenant: { id: tenant.id, name: tenant.fullName } }} />
+          ) : (
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              <Tile label="Rent" loading={leases.isPending} value={active ? formatCurrency(active.rent) : noLease} note={active ? "Current lease" : "No active lease"} />
+              <Tile
+                label="Balance"
+                loading={leases.isPending}
+                value={active ? balanceValueText(active.balance, credit) : noLease}
+                note={credit ? "Paid ahead" : due ? dueNote(due) : "No active lease"}
+                className={due ? balanceToneClass[balanceTone(due, credit)] : undefined}
+              />
+              <Tile
+                label="Lease ends"
+                loading={leases.isPending}
+                value={active ? formatDate(active.endDate) : noLease}
+                note={active ? leaseEndsNote(active) : leases.isError ? "Couldn't load the leases" : "No active lease"}
+              />
+            </div>
+          )}
         </div>
         <div className="px-6">
           <Tabs<Tab>
@@ -203,7 +209,7 @@ function TenantDetailView({ tenant }: { tenant: TenantDetail }) {
           <div className={cn("flex min-w-0 flex-col gap-6", tenant.notes?.trim() ? "lg:col-span-8" : "lg:col-span-12")}>
             {active && (
               <>
-                <TenantCurrentLease lease={active} leaseState={leaseState} credit={credit} onEnd={endLease} />
+                <TenantCurrentLease lease={active} leaseState={leaseState} credit={credit} coTenant={coTenant} onEnd={endLease} />
                 <TermCard lease={active} canEdit={false} canVoid={false} />
                 <LeaseholdersCard lease={active} tenantState={{ from: "tenant", tenant: { id: tenant.id, name: tenant.fullName } }} currentTenantId={tenant.id} />
               </>
@@ -230,5 +236,25 @@ function TenantDetailView({ tenant }: { tenant: TenantDetail }) {
       {addingLease && <LeaseWizard presetTenantId={tenant.id} onClose={() => setAddingLease(false)} />}
       <TenantDeleteDialog tenant={deleting ? tenant : null} onClose={() => setDeleting(false)} onDeleted={goBack} />
     </>
+  );
+}
+
+/** "Co-tenant on LSE-2026-001 · Main tenant: Ana Reyes", the name linking to the main tenant's page (Back returns here through `from`). */
+function CoTenantLine({ lease, from }: { lease: Lease; from: TenantPageState }) {
+  const main = primaryTenant(lease);
+  return (
+    <div className="rounded-control bg-surface-2 p-4 break-words text-text-primary">
+      Co-tenant on {lease.leaseNumber} ·{" "}
+      {main ? (
+        <>
+          Main tenant:{" "}
+          <Link to={`/tenants/${encodeURIComponent(main.id)}`} state={from} className={textLink}>
+            {main.fullName}
+          </Link>
+        </>
+      ) : (
+        "No main tenant yet"
+      )}
+    </div>
   );
 }

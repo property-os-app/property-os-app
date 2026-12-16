@@ -67,7 +67,7 @@ export function KpiCard({ label, value, tone = "default", delta, note, href, onC
     <>
       <Overline>{label}</Overline>
       <Display className={cn("mt-2", tone === "success" && "text-success", tone === "danger" && "text-danger", tone === "warning" && "text-warning")}>{typeof value === "string" ? <FitNumber>{value}</FitNumber> : value}</Display>
-      <div className={cn(delta && "mt-2")}>{delta && <Delta direction={delta.direction}>{delta.label}</Delta>}</div>
+      <div className={cn(delta && "mt-2")}>{delta && <Delta direction={delta.direction} className="max-w-full whitespace-normal [&>svg]:shrink-0">{delta.label}</Delta>}</div>
       <div className={cn(note && "mt-2")}>{note && <Caption className="block">{note}</Caption>}</div>
     </>
   );

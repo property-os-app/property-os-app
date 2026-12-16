@@ -1,5 +1,5 @@
 import { useMemo, useState, type ReactNode } from "react";
-import { useNavigate } from "react-router";
+import { useNavigate, useSearchParams } from "react-router";
 import { Plus, SearchX, Users } from "lucide-react";
 import { Button, Dash, Select, Skeleton } from "@/components/atoms";
 import { Card, EmptyState, FilterChip, FormField, InlineError, KpiCard, SearchInput } from "@/components/molecules";
@@ -15,30 +15,31 @@ import { useLeases } from "@/features/leases/hooks";
 import { useProperties } from "@/features/properties/hooks";
 import { useScope } from "@/features/scope/scopeContext";
 import { FilterGroup, MobileFilters, SortSelect, type SortOption } from "@/features/shared/MobileFilters";
-import { useListView } from "@/features/shared/listView";
-import { ViewToggle } from "@/features/shared/ViewToggle";
 import { useTenants } from "@/features/tenants/hooks";
 import { TenantCard, TenantCardSkeleton } from "@/features/tenants/TenantCard";
 import { TenantDeleteDialog } from "@/features/tenants/TenantDeleteDialog";
 import { TenantFormModal } from "@/features/tenants/TenantFormModal";
 import type { TenantPageState } from "@/features/tenants/origin";
+import { TenantsByProperty } from "@/features/tenants/TenantsByProperty";
 import { TenantsTable } from "@/features/tenants/TenantsTable";
+import { TenantsViewSwitch } from "@/features/tenants/TenantsViewSwitch";
+import { tenantsViewOf, tenantsViewParams, useSavedTenantsView, type TenantsView } from "@/features/tenants/viewParam";
 import {
   activeLeaseCount,
+  balanceCents,
   buildTenantRows,
   hasBalance,
-  matchesLeaseFilter,
+  matchesTenantFilters,
   movedInThisQuarter,
   outstanding,
   recentMoveOuts,
   tenantSearchText,
   type LeaseFilter,
+  type TenantFilters,
   type TenantRow,
 } from "@/features/tenants/stats";
 
-type Filters = { lease: LeaseFilter; balance: "any" | "owed" };
-
-const initialFilters: Filters = { lease: "all", balance: "any" };
+const initialFilters: TenantFilters = { lease: "all", balance: "any" };
 
 const leaseFilterOptions: { value: LeaseFilter; label: string }[] = [
   { value: "all", label: "All leases" },
@@ -49,11 +50,12 @@ const leaseFilterOptions: { value: LeaseFilter; label: string }[] = [
   { value: "none", label: "No lease" },
 ];
 
-const matchFilters = (r: TenantRow, f: Filters) => matchesLeaseFilter(r, f.lease) && (f.balance === "any" || hasBalance(r));
-
 const sorts: Record<string, SortColumn<TenantRow>> = {
   tenant: { kind: "text", value: (r) => r.tenant.fullName },
-  balance: { kind: "money", value: (r) => r.current?.balance },
+  balance: { kind: "money", value: (r) => {
+      const cents = balanceCents(r);
+      return cents === null ? null : centsToAmount(cents);
+    } },
 };
 
 const sortOptions: SortOption[] = [
@@ -75,8 +77,14 @@ export function TenantsPage() {
   const leases = useLeases();
   const properties = useProperties();
 
-  const [view, setView] = useListView("tenants", "cards");
-  // Phones always get the list cards; the saved Cards / Table choice is kept for wider screens.
+  // ?view= in the URL, else the last chosen view. Phones show the list cards for Table.
+  const [savedView, setSavedView] = useSavedTenantsView();
+  const [params, setParams] = useSearchParams();
+  const view = tenantsViewOf(params.get("view"), savedView);
+  const setView = (next: TenantsView) => {
+    setSavedView(next);
+    setParams((prev) => tenantsViewParams(prev, next), { replace: true, preventScrollReset: true });
+  };
   const isMobile = useIsMobile();
   const navigate = useNavigate();
   const [formOpen, setFormOpen] = useState(false);
@@ -92,11 +100,11 @@ export function TenantsPage() {
     () => (scope ? allRows?.filter((r) => r.current?.unit.property.id === scope) : allRows),
     [allRows, scope],
   );
-  const table = useClientTable<TenantRow, Filters>({
+  const table = useClientTable<TenantRow, TenantFilters>({
     rows: scopedRows,
     searchText: tenantSearchText,
     initialFilters,
-    matchFilters,
+    matchFilters: matchesTenantFilters,
     sorts,
     inUrl: true,
     filterValues: { lease: leaseFilterOptions.map((o) => o.value), balance: ["any", "owed"] },
@@ -127,9 +135,9 @@ export function TenantsPage() {
   const noTenants = total === 0;
   const scopeEmpty = !noTenants && (scopedRows?.length ?? 0) === 0;
 
-  const addButton = (variant: "primary" | "secondary") =>
+  const addButton = (variant: "primary" | "secondary", className?: string) =>
     canCreate ? (
-      <Button variant={variant} icon={<Plus size={16} strokeWidth={1.5} />} onClick={() => setFormOpen(true)}>
+      <Button variant={variant} className={className} icon={<Plus size={16} strokeWidth={1.5} />} onClick={() => setFormOpen(true)}>
         Add tenant
       </Button>
     ) : undefined;
@@ -154,7 +162,7 @@ export function TenantsPage() {
   const onDelete = can(user, "tenant.delete") ? (r: TenantRow) => setDeleteRow(r) : undefined;
   const balanceOn = table.filters.balance === "owed";
 
-  const search = <SearchInput placeholder="Search name, unit, phone, email" value={table.search} onChange={(e) => table.setSearch(e.target.value)} />;
+  const search = <SearchInput containerClassName="md:min-w-60" placeholder="Search name, unit, phone, email" value={table.search} onChange={(e) => table.setSearch(e.target.value)} />;
   const propertySelect = (id?: string) => (
     <Select id={id} aria-label={id ? undefined : "Property"} value={scope ?? "all"} onChange={(e) => setPropertyId(e.target.value === "all" ? null : e.target.value)}>
       <option value="all">All properties</option>
@@ -192,8 +200,13 @@ export function TenantsPage() {
     <>
       <PageHeader
         title="Tenants"
-        description={ready ? `${plural(total, "tenant")}. Outstanding balances sort first.` : undefined}
-        actions={addButton("primary")}
+        description={ready ? `${plural(total, "tenant")}${view === "property" ? ", by property and unit." : ". Outstanding balances sort first."}` : undefined}
+        actions={
+          <>
+            <TenantsViewSwitch value={view} onChange={setView} />
+            {addButton("primary", "max-md:h-11 max-md:w-full")}
+          </>
+        }
       />
 
       <KpiRow>
@@ -224,7 +237,7 @@ export function TenantsPage() {
           {search}
           <MobileFilters
             count={table.activeFilterCount}
-            resultCount={ready ? table.total : undefined}
+            resultCount={ready && view !== "property" ? table.total : undefined}
             onClear={table.resetFilters}
           >
             <FormField label="Property (all pages)" htmlFor="tenants-property">
@@ -236,7 +249,7 @@ export function TenantsPage() {
             <FilterGroup label="Balance">
               <div>{balanceChip}</div>
             </FilterGroup>
-            <SortSelect id="tenants-sort" sort={table.sort} onSortChange={table.setSort} options={sortOptions} />
+            {view !== "property" && <SortSelect id="tenants-sort" sort={table.sort} onSortChange={table.setSort} options={sortOptions} />}
           </MobileFilters>
         </Toolbar>
       ) : (
@@ -247,12 +260,13 @@ export function TenantsPage() {
           {balanceChip}
           <div className="flex-1" />
           {view === "cards" && <SortSelect compact id="tenants-sort-desktop" sort={table.sort} onSortChange={table.setSort} options={sortOptions} />}
-          <ViewToggle value={view} onChange={setView} />
         </Toolbar>
       )}
 
       <div id={table.listId} className="flex scroll-mt-24 flex-col gap-6">
-        {view === "table" || isMobile ? (
+        {view === "property" ? (
+          <TenantsByProperty scope={scope} search={table.search} filters={table.filters} onClearFilters={table.clearFilters} />
+        ) : view === "table" || isMobile ? (
           <TenantsTable
             rows={table.pageRows}
             state={state}

@@ -3,6 +3,7 @@ import type { Tone } from "@/components/atoms";
 import { toCents } from "@/lib/format";
 import { propertyTypeLabels, unitStatusLabels } from "@/lib/labels";
 import { compareNatural } from "@/lib/sort";
+import type { PropertyRow } from "@/features/properties/PropertyCard";
 import type { Lease } from "@/types/lease";
 import type { Property } from "@/types/property";
 import type { Unit, UnitStatus } from "@/types/unit";
@@ -72,10 +73,21 @@ export function formatAddress(p: Pick<Property, "street" | "city" | "state" | "z
   return `${p.street}, ${p.city}, ${p.state} ${p.zip}`;
 }
 
-/** Card status badge: vacant first, then under maintenance, then no units, else fully occupied. */
+/** Every property with its unit counts, occupancy and rent: what a PropertyCard or table row shows. */
+export function buildPropertyRows(properties: Property[], units: Unit[], leases: Lease[]): PropertyRow[] {
+  const countsByProperty = unitCountsByProperty(units);
+  const rentByProperty = activeRentCentsByProperty(leases);
+  return properties.map((property) => {
+    const counts = countsByProperty.get(property.id) ?? emptyCounts;
+    return { property, counts, occupancy: occupancy(counts), rentCents: rentByProperty.get(property.id) ?? 0 };
+  });
+}
+
+/** Card status badge: vacant first, then under maintenance, then reserved, then no units. "Fully occupied" only when every unit is OCCUPIED. */
 export function propertyStatus(counts: UnitCounts): { tone: Tone; label: string } {
   if (counts.VACANT > 0) return { tone: "warning", label: `${counts.VACANT} vacant` };
   if (counts.UNDER_MAINTENANCE > 0) return { tone: "warning", label: `${counts.UNDER_MAINTENANCE} under maintenance` };
+  if (counts.RESERVED > 0) return { tone: "info", label: `${counts.RESERVED} reserved` };
   if (counts.total === 0) return { tone: "neutral", label: "No units" };
   return { tone: "success", label: "Fully occupied" };
 }

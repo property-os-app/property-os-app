@@ -22,7 +22,8 @@ Numbers the frontend computes (money in integer cents). The API gives only `unit
 - `occupancy(counts)`: OCCUPIED / all, 1 decimal; null with 0 units.
 - `unitStatusNote`, `typeBreakdown`: KPI notes ("75 occupied, 4 vacant", "3 residential, 1 mixed use").
 - `activeRentCentsByProperty(leases)`: rent of ACTIVE leases per property.
-- `sumCents`, `formatAddress`, `propertyStatus` (the card badge).
+- `buildPropertyRows(properties, units, leases)`: a `PropertyRow` per property (Properties page, tenants By property).
+- `sumCents`, `formatAddress`, `propertyStatus` (the badge on cards and in the table: "1 vacant", "1 under maintenance", "1 reserved", "Fully occupied" only when every unit is occupied). Tests: `stats.test.ts`.
 - `buildUnitRows`, `UnitRow`, `needsAttention`, `primaryTenantName`: units of one property with their active / draft lease (sorted with `compareNatural`).
 
 ## PropertiesPage.tsx
@@ -41,11 +42,11 @@ Numbers the frontend computes (money in integer cents). The API gives only `unit
 - Tests: `gainInfo.test.ts`.
 
 ## facts.ts
-- `homeStats` (beds / baths / sqft that are set; 0 beds counts), `factsLine` ("2 beds · 2.5 baths · 3,150 sqft · built 1925 · Rensselaer County"), `occupancyText` ("3 of 4 units occupied"), `buildingTypeLabel(types, key)`, `propertyTags(property, types)` (property type, building type, beds; a repeated name shows once), `detailsSet` (how many details are filled in), `formatCount` ("8,712").
+- `homeStats` (beds / baths / sqft that are set; 0 beds counts), `factsLine` ("2 beds · 2.5 baths · 3,150 sqft · built 1925 · Rensselaer County"), `occupancyText` ("3 of 4 units occupied"), `buildingTypeLabel(types, key)`, `propertyTags(property, types)` (property type and building type, never beds: those belong to the units; a repeated name shows once), `detailsSet` (how many details are filled in), `formatCount` ("8,712").
 - Tests: `facts.test.ts`.
 
 ## PropertyTags.tsx
-- `PropertyTags({ property, onPhoto })`: those tags as small neutral badges (up to 3); used on the cards (on the photo, else on top; on phones next to the status) and the property page header, not in the table.
+- `PropertyTags({ property, onPhoto })`: those tags as small neutral badges (up to 2); used on the cards (on the photo, else on top; on phones next to the status) and the property page header, not in the table.
 
 ## ZillowLink.tsx
 - `ZillowLink({ property, iconOnly })`: "Open on Zillow" (or only its icon) in a new tab with `noopener noreferrer`; nothing without an https link.
@@ -57,7 +58,7 @@ Numbers the frontend computes (money in integer cents). The API gives only `unit
 - `useAddPropertyFlow()`: `{ open, modals }`. `open()` shows PropertyFormModal; after a create with a "Number of units" it runs the "Add unit 1 of N" chain (`UnitFormModal`, a new key per step). The page renders `modals` once, so the chain survives the page leaving its no-properties state. Used by Dashboard, Properties, Units, Leases and Rent Roll.
 
 ## PropertyCard.tsx
-- `PropertyCard({ row, showPhoto, showMoney, onEdit })`: the card of the Cards view. A link stretched over it opens the property (`from: "properties"`); `PropertyRowActions` sit above it. Facts line, Occupied X/Y, Occupancy, Monthly rent, Vacant; Owner: current value with a gain chip and the purchase price; closing date for everyone. `PropertyCardSkeleton`: its loading shape.
+- `PropertyCard({ row, showPhoto, showMoney, onEdit, compact, photoClassName, from })`: the card of the Cards view. `compact` (tenants By property view): a 120px photo or placeholder, no value / purchase line and no footer; the rest is the same. `photoClassName`: another photo height or placeholder colour (By property: the 200px banner, a darker placeholder on the panels). A link stretched over it opens the property (`from`, "properties" by default); `PropertyRowActions` sit above it. Facts line, Occupied X/Y, Occupancy, Monthly rent, Vacant; Owner: current value with a gain chip and the purchase price; closing date for everyone. `PropertyCardSkeleton`: its loading shape.
 - `PropertyImage({ property, className, children })`: the cover photo (`photoUrl`, cover-cropped, alt = property name); a neutral block with a building icon when there is no photo or the image fails to load. `children` go on top. `ManagerLine`: "Name, Property Manager" / "Name +2" / "No manager assigned".
 - `PropertyRow`: one property plus its counts by status, occupancy and rent.
 
@@ -65,7 +66,7 @@ Numbers the frontend computes (money in integer cents). The API gives only `unit
 - `PropertiesTable`: the Table view (DataTable; a row opens the detail). Columns that belong together share one, with one sort each in the header (`MergedSortHeader`). Owner: Name, Sqft · Built, Units · Occupancy, Price · Closing, Value · Gain, actions; from 1440px also Monthly rent. Manager: Name, Beds/baths, Sqft · Built, Units · Occupancy, Monthly rent, Closing date, actions; from 1440px also County. No sideways scroll from 1280px. Phones: a `CardList` with the same facts, value and gain, and actions.
 
 ## PropertyDetailPage.tsx
-- `PropertyDetailPage`: /properties/:id. On top "[←] Properties › {name} [✕]" (`BackBreadcrumb`): with `PropertyPageState` `from: "properties"` back goes back in history and keeps the list's filters, else it opens /properties. Sets the page title. "Property not found" on 404.
+- `PropertyDetailPage`: /properties/:id. On top "[←] Properties › {name} [✕]" (`BackBreadcrumb`): with `PropertyPageState` `from: "properties"` (or `"tenants"`, the By property view: the crumb is Tenants) back goes back in history and keeps the list's filters, else it opens /properties. Sets the page title. "Property not found" on 404.
 - Header card: the photo at full width only when there is one; the tags (`PropertyTags`) and the buttons "Edit property" (`property.edit`), "Add unit" (primary, `unit.create`) and the ⋮ (Add / Change photo, Remove photo, Delete property); then the big line and beds | baths | sqft (`HomeStats`, hidden when none is set). The big line (`Headline`) is the current value, or the purchase price, with the name and address under it; without a value, and for managers, the name is the big line.
 - Overview: left `PropertyDetailsCard`, Description, Units needing attention; right `PropertyValueCard` (`property.value`: Owner) and Managers. Units and Documents tabs (?tab=, `useTabParam`). Unit rows open the unit page with `from: "property"`; on the Units tab they also have the ⋮ (`UnitRowMenu`).
 

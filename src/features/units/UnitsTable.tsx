@@ -4,7 +4,7 @@ import { Caption, Dash, Num } from "@/components/atoms";
 import { ListCard, StatusBadge } from "@/components/molecules";
 import { CardList, DataTable, type Column, type DataTableProps } from "@/components/organisms";
 import { formatCurrency, formatDate } from "@/lib/format";
-import { unitLayout, unitLabel } from "@/lib/labels";
+import { unitBedsBaths, unitLabel } from "@/lib/labels";
 import { useIsMobile } from "@/lib/useIsMobile";
 import { primaryTenantName } from "@/features/properties/stats";
 import { NotSet } from "@/features/shared/Missing";
@@ -60,7 +60,7 @@ export function UnitsTable({ cards, onOpen, onEdit, onDelete, ...props }: Props)
         header: "Layout",
         cell: ({ unit }) => (
           <div>
-            <div>{unitLayout(unit.unitType, unit.bathrooms)}</div>
+            <div>{unitBedsBaths(unit.unitType, unit.bathrooms)}</div>
             {unit.floorArea !== null && <Caption className="block tabular">{floorAreaText(unit.floorArea)}</Caption>}
           </div>
         ),
@@ -107,7 +107,7 @@ export function UnitsTable({ cards, onOpen, onEdit, onDelete, ...props }: Props)
             renderLink={(href, p) => <Link to={href} state={{ from: "units" } satisfies UnitPageState} {...p} />}
             openLabel={`Open ${unitLabel(r.unit.unitNumber)}${r.propertyName ? `, ${r.propertyName}` : ""}`}
             title={`${unitLabel(r.unit.unitNumber)}`}
-            subtitle={[r.propertyName, unitLayout(r.unit.unitType, r.unit.bathrooms)].filter(Boolean).join(" · ")}
+            subtitle={[r.propertyName, unitBedsBaths(r.unit.unitType, r.unit.bathrooms)].filter(Boolean).join(" · ")}
             badge={<StatusBadge domain="unit" status={r.unit.status} />}
             amount={{ label: "Current rent", value: r.active ? formatCurrency(r.active.rent) : <Dash /> }}
             facts={[

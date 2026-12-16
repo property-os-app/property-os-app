@@ -38,11 +38,10 @@ export function buildingTypeLabel(types: BuildingType[] | undefined, key: string
   return types?.find((t) => t.key === key)?.label ?? readableValue(key);
 }
 
-/** The small tags of a property, in this order and only what is set: property type, building type, bedrooms. A building type named like the property type ("Mixed use") isn't repeated. */
-export function propertyTags(p: Pick<Property, "propertyType" | "buildingType" | "bedrooms">, types: BuildingType[] | undefined): string[] {
+/** The small tags of a property, in this order and only what is set: property type and building type (beds belong to the units). A building type named like the property type ("Mixed use") isn't repeated. */
+export function propertyTags(p: Pick<Property, "propertyType" | "buildingType">, types: BuildingType[] | undefined): string[] {
   const tags = [propertyTypeLabels[p.propertyType]];
   if (p.buildingType) tags.push(buildingTypeLabel(types, p.buildingType));
-  if (p.bedrooms !== null) tags.push(plural(p.bedrooms, "bed"));
   return [...new Set(tags)];
 }
 

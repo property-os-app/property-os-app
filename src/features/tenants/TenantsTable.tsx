@@ -1,16 +1,14 @@
-import { Link } from "react-router";
 import { useMemo } from "react";
-import { Pencil, Trash2 } from "lucide-react";
-import { Avatar, Caption, Dash, Small } from "@/components/atoms";
-import { KebabMenu, ListCard, type MenuItem } from "@/components/molecules";
+import { Avatar, Caption, Dash, Small, Tag } from "@/components/atoms";
 import { CardList, DataTable, type Column, type DataTableProps } from "@/components/organisms";
+import { cn } from "@/lib/cn";
 import { useIsMobile } from "@/lib/useIsMobile";
 import { ContactLink } from "@/features/shared/ContactLink";
 import { NotProvided } from "@/features/shared/Missing";
-import { BalanceValue, RentStatusBadge, TenantLeaseBadge } from "@/features/tenants/TenantParts";
-import { rentStatus, unitLine, type TenantRow } from "@/features/tenants/stats";
+import { BalanceValue, RentStatusBadge, TenantLeaseBadge, TenantMenu } from "@/features/tenants/TenantParts";
+import { TenantListCard } from "@/features/tenants/TenantListCard";
+import { rentLease, rentStatus, type TenantRow } from "@/features/tenants/stats";
 import { unitLabel } from "@/lib/labels";
-import type { TenantPageState } from "@/features/tenants/origin";
 
 type Props = Pick<DataTableProps<TenantRow>, "rows" | "state" | "sort" | "onSortChange" | "empty" | "error" | "footer"> & {
   onOpen: (row: TenantRow) => void;
@@ -22,19 +20,10 @@ type Props = Pick<DataTableProps<TenantRow>, "rows" | "state" | "sort" | "onSort
 
 /**
  * The Table view of the tenants directory (from md up); on phones the same rows as cards. Row or card opens the
- * tenant page; Tenant and Balance sort.
+ * tenant page; Tenant and Balance sort. A co-tenant has a "Co-tenant" tag and no rent status, balance or red strip.
  */
 export function TenantsTable({ onOpen, onEdit, onDelete, ...props }: Props) {
   const isMobile = useIsMobile();
-  const menu = useMemo(
-    () => (row: TenantRow) => {
-      const items: MenuItem[] = [];
-      if (onEdit) items.push({ label: "Edit", icon: <Pencil strokeWidth={1.5} />, onSelect: () => onEdit(row) });
-      if (onDelete) items.push({ label: "Delete", icon: <Trash2 strokeWidth={1.5} />, destructive: true, onSelect: () => onDelete(row) });
-      return items.length > 0 ? <KebabMenu label={`Actions for ${row.tenant.fullName}`} items={items} /> : undefined;
-    },
-    [onEdit, onDelete],
-  );
 
   const columns = useMemo<Column<TenantRow>[]>(() => {
     const cols: Column<TenantRow>[] = [
@@ -42,11 +31,17 @@ export function TenantsTable({ onOpen, onEdit, onDelete, ...props }: Props) {
         key: "tenant",
         header: "Tenant",
         sortable: true,
-        cell: ({ tenant }) => (
+        cell: ({ tenant, coTenant }) => (
           <div className="flex min-w-0 items-center gap-2.5">
             <Avatar name={tenant.fullName} size={24} />
             <div className="min-w-0">
-              <div className="truncate font-semibold">{tenant.fullName}</div>
+              {/* With the tag, as wide as the email line at most, so a long name never pushes the table past 1280. */}
+              <div className={cn("flex min-w-0 items-center gap-2", coTenant && "max-w-64")}>
+                <span className="truncate font-semibold" title={tenant.fullName}>
+                  {tenant.fullName}
+                </span>
+                {coTenant && <Tag className="shrink-0">Co-tenant</Tag>}
+              </div>
               <Caption className="block max-w-64 truncate">
                 <ContactLink kind="email" value={tenant.email} empty={<NotProvided what="Email" />} />
               </Caption>
@@ -77,25 +72,25 @@ export function TenantsTable({ onOpen, onEdit, onDelete, ...props }: Props) {
       {
         key: "status",
         header: "Lease / rent",
-        cell: ({ current }) => (
+        cell: (row) => (
           <span className="flex flex-col items-start gap-1 py-2">
-            <TenantLeaseBadge lease={current} />
-            <RentStatusBadge lease={current} />
+            <TenantLeaseBadge lease={row.current} />
+            {!row.coTenant && <RentStatusBadge lease={rentLease(row)} />}
           </span>
         ),
       },
-      { key: "balance", header: "Balance", align: "right", sortable: true, cell: ({ current }) => <BalanceValue lease={current} /> },
+      { key: "balance", header: "Balance", align: "right", sortable: true, cell: (row) => <BalanceValue row={row} /> },
     ];
     if (onEdit || onDelete) {
       cols.push({
         key: "actions",
         header: <span className="sr-only">Actions</span>,
         width: 56,
-        cell: menu,
+        cell: (row) => <TenantMenu row={row} onEdit={onEdit} onDelete={onDelete} />,
       });
     }
     return cols;
-  }, [onEdit, onDelete, menu]);
+  }, [onEdit, onDelete]);
 
   if (isMobile) {
     return (
@@ -107,36 +102,13 @@ export function TenantsTable({ onOpen, onEdit, onDelete, ...props }: Props) {
         footer={props.footer}
         rowKey={(r) => r.tenant.id}
         caption="Tenants"
-        renderCard={(row) => {
-          const { tenant, current } = row;
-          return (
-            <ListCard
-              href={`/tenants/${encodeURIComponent(tenant.id)}`}
-              renderLink={(href, p) => <Link to={href} state={{ from: "tenants" } satisfies TenantPageState} {...p} />}
-              openLabel={`Open ${tenant.fullName}`}
-              leading={<Avatar name={tenant.fullName} size={32} />}
-              title={tenant.fullName}
-              subtitle={unitLine(current) ?? "No lease"}
-              badge={<TenantLeaseBadge lease={current} />}
-              amount={{ label: "Balance", value: <BalanceValue lease={current} /> }}
-              // The strip means one thing only: behind on rent (the Rent status fact says "Overdue").
-              strip={rentStatus(current) === "overdue"}
-              facts={[
-                { label: "Rent status", value: <RentStatusBadge lease={current} /> },
-                { label: "Phone", value: <ContactLink kind="phone" value={tenant.phone} empty={<NotProvided />} /> },
-              ]}
-              // Email on its own line: a third of the card would cut most addresses off.
-              note={<ContactLink kind="email" value={tenant.email} empty={<NotProvided what="Email" />} />}
-              actions={menu(row)}
-            />
-          );
-        }}
+        renderCard={(row) => <TenantListCard row={row} onEdit={onEdit} onDelete={onDelete} />}
       />
     );
   }
 
   // Same strip as the phone cards: behind on rent only (the Rent status column says "Overdue").
   return (
-    <DataTable {...props} columns={columns} rowKey={(r) => r.tenant.id} onRowClick={onOpen} rowStrip={({ current }) => rentStatus(current) === "overdue"} caption="Tenants" />
+    <DataTable {...props} columns={columns} rowKey={(r) => r.tenant.id} onRowClick={onOpen} rowStrip={(row) => rentStatus(rentLease(row)) === "overdue"} caption="Tenants" />
   );
 }

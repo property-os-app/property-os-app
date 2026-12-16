@@ -17,7 +17,7 @@ Units: the /units list, the unit page (/units/:id), the add / edit modal and del
 - `maintenanceNote(rows)`: "Unit 4B, Maple Court" / "3 units" / "None".
 - `vacantListedText(units)`: the Vacant KPI: the known listed rents summed, plus "2 not set" (null is never counted as $0).
 - `unitSearchText(row)`: unit number, property, tenant names for the search box.
-- `unitSummary(unit)`: unit page subtitle "1 bd / 1 ba · 750 sq ft · Floor 3 · Listed rent $1,450.00". Parts that are null (floor area, rent) are left out. `floorAreaText(floorArea)`: "1,250 sq ft", null when not set.
+- `unitSummary(unit)`: unit page subtitle "1 bed · 1 bath · 750 sq ft · Floor 3 · Listed rent $1,450.00". Parts that are null (floor area, rent) are left out. `floorAreaText(floorArea)`: "1,250 sq ft", null when not set.
 - `rentDiffNote(leaseRent, listedRent)`: "Current rent" card note. The other helpers (`dueState`, `dueNote`, `leaseEndsNote`, `leasePeriod`, `LeaseBadge`) live in `features/leases`. "Listed rent not set" when the unit has none.
 
 ## form.ts
@@ -34,7 +34,7 @@ Units: the /units list, the unit page (/units/:id), the add / edit modal and del
 - `UnitRowMenu`: the ⋮ menu of a unit row or card, here and on the property's Units tab: View unit, Edit unit, Delete unit. A missing handler hides its item (no permission); no items, no ⋮.
 
 ## origin.ts
-- `UnitOrigin`, `UnitPageState`: the router state of every link into /units/:id (`from` "units", "property" with `{ id, name }`, "lease" with `{ id, number }`, "rent-roll").
+- `UnitOrigin`, `UnitPageState`: the router state of every link into /units/:id (`from` "units", "property" with `{ id, name }`, "lease" with `{ id, number }`, "tenants" (By property view), "rent-roll").
 - `unitParent(state, search)`: the first crumb (Units, the property (its Units tab), "Lease LSE-…", "Rent Roll · {year}" also from the URL), the Sidebar item and whether Back goes back in history. `rentRollYear(search)`, `unitPathFromRentRoll(unitId, year)`: the yearly Rent Roll link (`?from=rent-roll&view=year&year=`). `unitName(unitNumber, propertyName)`: "Unit 4B, Maple Court".
 
 ## UnitPage.tsx

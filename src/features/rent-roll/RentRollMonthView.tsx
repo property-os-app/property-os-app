@@ -19,7 +19,6 @@ import { useAddPropertyFlow } from "@/features/properties/AddPropertyFlow";
 import { useProperties } from "@/features/properties/hooks";
 import { useRentRoll } from "@/features/rent-roll/hooks";
 import { useLeases } from "@/features/leases/hooks";
-import { coTenantEmails } from "@/features/leases/stats";
 import { rentReminderLinks } from "@/features/shared/rentReminder";
 import { useTenants } from "@/features/tenants/hooks";
 import { RentRollTable, type RowReminder } from "@/features/rent-roll/RentRollTable";
@@ -124,7 +123,7 @@ export function RentRollMonthView() {
     [leases.isSuccess, leases.isError, leases.data, allRows, month],
   );
   // Call / Email reminder on OVERDUE rows, current month only (a past month's balance may be paid by now).
-  // Phone and email come from the cached tenants list; the items hide while it loads or fails. CC: co-tenants, once the leases load.
+  // Phone and email come from the cached tenants list; the items hide while it loads or fails. To the main tenant only: co-tenants are never CC'd.
   // The email quotes the overdue amount, not the row balance (it can include rent not due yet): Email reminder fetches the
   // lease's ledger first (cached) and leaves the amount out if that fails.
   const tenants = useTenants();
@@ -132,17 +131,14 @@ export function RentRollMonthView() {
   const reminderFor = useMemo(() => {
     if (month !== currentMonthUTC() || !tenants.isSuccess) return undefined;
     const byId = new Map(tenants.data.map((t) => [t.id, t]));
-    const leaseById = new Map((leases.data ?? []).map((l) => [l.id, l]));
     return (r: RentRollRow): RowReminder | null => {
       const tenant = r.primaryTenant ? byId.get(r.primaryTenant.id) : undefined;
       const dueDate = r.oldestUnpaidDueDate;
       if (r.status !== "OVERDUE" || !tenant || !dueDate) return null;
-      const lease = leaseById.get(r.leaseId);
       const links = (overdue: number | null) =>
         rentReminderLinks({
           tenantName: tenant.fullName,
           email: tenant.email,
-          cc: lease ? coTenantEmails(lease) : [],
           phone: tenant.phone,
           propertyName: r.unit.property.name,
           unitNumber: r.unit.unitNumber,
@@ -164,7 +160,7 @@ export function RentRollMonthView() {
       };
       return { tel: base.tel, email: base.mailto ? () => void email() : null };
     };
-  }, [month, tenants.isSuccess, tenants.data, leases.data, senderName, queryClient]);
+  }, [month, tenants.isSuccess, tenants.data, senderName, queryClient]);
   const matchFilters = useCallback((r: RentRollRow, f: Filters) => f.status === "all" || rowFilterStatus(r, upcoming) === f.status, [upcoming]);
   // API order (property, unit, lease number) is the default; status and search are filtered here.
   const table = useClientTable<RentRollRow, Filters>({

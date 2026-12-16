@@ -126,7 +126,7 @@ export function TenantPicker({ id, value, onChange, lookup, exclude = [] }: Tena
               setChanging(false);
             }}
           >
-            Remove primary tenant
+            Remove main tenant
           </Button>
         </div>
       )}

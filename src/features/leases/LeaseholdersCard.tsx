@@ -23,7 +23,7 @@ export function LeaseholdersCard({ lease, tenantState, currentTenantId }: { leas
   return (
     <SectionCard title="Leaseholders" subtitle={plural(lease.tenants.length, "occupant")}>
       {lease.tenants.length === 0 ? (
-        <Small>No tenants yet. Add a primary tenant with Edit.</Small>
+        <Small>No tenants yet. Add a main tenant with Edit.</Small>
       ) : (
         <IconTileGrid>
           {lease.tenants.map((t) => {
@@ -38,7 +38,7 @@ export function LeaseholdersCard({ lease, tenantState, currentTenantId }: { leas
                 badge={
                   <>
                     <Badge tone={t.isPrimary ? "info" : "neutral"} dot={false}>
-                      {t.isPrimary ? "Primary" : "Co-tenant"}
+                      {t.isPrimary ? "Main tenant" : "Co-tenant"}
                     </Badge>
                     {self && (
                       <Badge tone="success" dot={false}>

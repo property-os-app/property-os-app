@@ -4,7 +4,7 @@ import { propertyTags } from "@/features/properties/facts";
 import { useBuildingTypes } from "@/features/properties/hooks";
 import type { Property } from "@/types/property";
 
-/** Up to 3 small tags: property type, building type, bedrooms. `onPhoto` gives them a solid background. */
+/** Up to 2 small tags: property type and building type. `onPhoto` gives them a solid background. */
 export function PropertyTags({ property, onPhoto }: { property: Property; onPhoto?: boolean }) {
   const types = useBuildingTypes();
   return propertyTags(property, types.data).map((tag) => (

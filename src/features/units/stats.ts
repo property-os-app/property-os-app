@@ -1,6 +1,6 @@
 /** Numbers and notes the frontend computes for units and their active lease. All money math in integer cents. */
 import { centsToAmount, formatCurrency, toCents } from "@/lib/format";
-import { plural, unitLayout, unitLabel } from "@/lib/labels";
+import { plural, unitBedsBaths, unitLabel } from "@/lib/labels";
 import { compareNatural } from "@/lib/sort";
 import { sumCents } from "@/features/properties/stats";
 import type { Lease } from "@/types/lease";
@@ -57,10 +57,10 @@ export function floorAreaText(floorArea: number | null): string | null {
   return floorArea === null ? null : `${floorArea.toLocaleString("en-US")} sq ft`;
 }
 
-/** Drawer description: "1 bd / 1 ba · 750 sq ft · Floor 3 · Listed rent $1,450.00" (null parts skipped). */
+/** Drawer description: "1 bed · 1 bath · 750 sq ft · Floor 3 · Listed rent $1,450.00" (null parts skipped). */
 export function unitSummary(unit: Unit): string {
   return [
-    unitLayout(unit.unitType, unit.bathrooms),
+    unitBedsBaths(unit.unitType, unit.bathrooms),
     floorAreaText(unit.floorArea),
     unit.floor !== null ? `Floor ${unit.floor}` : null,
     unit.monthlyRent !== null ? `Listed rent ${formatCurrency(unit.monthlyRent)}` : null,

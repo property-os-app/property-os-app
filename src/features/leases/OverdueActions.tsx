@@ -1,7 +1,6 @@
 import { Mail, Phone } from "lucide-react";
 import { LinkButton } from "@/components/atoms";
 import { useAuth } from "@/features/auth/authContext";
-import { coTenantEmails } from "@/features/leases/stats";
 import { rentReminderLinks } from "@/features/shared/rentReminder";
 import { useTenant } from "@/features/tenants/hooks";
 import type { MoneyInput } from "@/lib/format";
@@ -11,6 +10,7 @@ import type { Lease, LeaseTenant } from "@/types/lease";
  * "Call {first name}" (number shown from md) and "Email reminder" in the red lease alert, opening the user's own
  * phone and email apps. The phone comes from the tenant record (the lease has none), so Call shows once it loads.
  * Each button is hidden without a phone / email. Plain `<a>` on purpose: tel: and mailto: leave the app.
+ * Only the main tenant gets the email: co-tenants are never CC'd.
  * `overdue`: the overdue amount for the email (from the ledger); null leaves the amount out.
  */
 export function OverdueActions({ lease, primary, since, overdue }: { lease: Lease; primary: LeaseTenant; since: string; overdue: MoneyInput | null }) {
@@ -20,7 +20,6 @@ export function OverdueActions({ lease, primary, since, overdue }: { lease: Leas
   const links = rentReminderLinks({
     tenantName: primary.fullName,
     email: primary.email,
-    cc: coTenantEmails(lease),
     phone,
     propertyName: lease.unit.property.name,
     unitNumber: lease.unit.unitNumber,

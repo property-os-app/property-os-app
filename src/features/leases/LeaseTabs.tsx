@@ -19,7 +19,7 @@ export function TenantsTab({ lease }: { lease: Lease }) {
   if (lease.tenants.length === 0) {
     return (
       <Card padding="none">
-        <EmptyState icon={<FileX strokeWidth={1.5} />} title="No tenants yet" description="Add a primary tenant with Edit." />
+        <EmptyState icon={<FileX strokeWidth={1.5} />} title="No tenants yet" description="Add a main tenant with Edit." />
       </Card>
     );
   }
@@ -51,7 +51,7 @@ export function TenantsTab({ lease }: { lease: Lease }) {
                 </Caption>
               )}
             </div>
-            <Caption className="pointer-events-none relative">{t.isPrimary ? "Primary" : "Co-tenant"}</Caption>
+            <Caption className="pointer-events-none relative">{t.isPrimary ? "Main tenant" : "Co-tenant"}</Caption>
           </li>
         ))}
       </ul>

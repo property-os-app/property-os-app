@@ -224,7 +224,7 @@ describe("groupMergeFields", () => {
   it("groups in API order", () => {
     expect(groupMergeFields(fields).map((g) => [g.group, g.fields.length])).toEqual([
       ["Lease", 2],
-      ["Primary tenant", 1],
+      ["Main tenant", 1],
       ["Document", 1],
       ["Layout", 1],
     ]);
@@ -232,7 +232,7 @@ describe("groupMergeFields", () => {
 
   it("filters by label, key, group or sample, any case, and drops empty groups", () => {
     expect(groupMergeFields(fields, "RENT").map((g) => g.fields.map((f) => f.key))).toEqual([["lease.rent"]]);
-    expect(groupMergeFields(fields, "tenant").map((g) => g.group)).toEqual(["Primary tenant"]);
+    expect(groupMergeFields(fields, "tenant").map((g) => g.group)).toEqual(["Main tenant"]);
     expect(groupMergeFields(fields, "jordan")[0].fields[0].key).toBe("tenant.fullName");
     expect(groupMergeFields(fields, "zzz")).toEqual([]);
   });

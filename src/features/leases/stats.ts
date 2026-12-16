@@ -115,11 +115,6 @@ export function coTenants(lease: Lease): LeaseTenant[] {
   return lease.tenants.filter((t) => !t.isPrimary);
 }
 
-/** The co-tenants' emails, for CC; co-tenants without one are left out. */
-export function coTenantEmails(lease: Pick<Lease, "tenants">): string[] {
-  return lease.tenants.flatMap((t) => (!t.isPrimary && t.email ? [t.email] : []));
-}
-
 /** ENDED or TERMINATED: final, only notes, tags and the day it ended (`canEditEndDate`) can change. */
 export function isClosed(lease: Pick<Lease, "status">): boolean {
   return lease.status === "ENDED" || lease.status === "TERMINATED";
@@ -196,7 +191,7 @@ export function compareLeasesDefault(a: Lease, b: Lease): number {
 
 /** Friendly names of the fields activation needs, keyed by the backend field name (as in "Cannot activate lease: missing ..."). */
 export const activationFieldLabels: Record<string, string> = {
-  primaryTenantId: "Primary tenant",
+  primaryTenantId: "Main tenant",
   startDate: "Start date",
   endDate: "End date",
   rent: "Monthly rent",
@@ -297,14 +292,14 @@ export function parseMissingMessage(message: string): string[] | null {
 }
 
 /**
- * A backend lease message with friendly field names; any other message unchanged.
+ * A backend lease message with friendly field names; in any other message only "primary" reads "main" (our word for that tenant).
  * "Cannot activate lease: missing rent" -> "Missing to activate: Monthly rent."
  * "Lease X is ACTIVE, so it needs: rent. ..." -> "Lease X is active, so these can't be cleared: Monthly rent."
  * "Lease X is ENDED, so only ... Not allowed: rent." -> "Lease X is ended, so only notes, tags and the end date can change. Not allowed: Monthly rent."
  */
 export function friendlyLeaseMessage(message: string): string {
   const parsed = parseLeaseFieldsMessage(message);
-  if (!parsed) return message;
+  if (!parsed) return message.replace(/\bprimary\b/g, "main");
   const names = parsed.fields.map(leaseFieldLabel).join(", ");
   switch (parsed.kind) {
     case "missing":

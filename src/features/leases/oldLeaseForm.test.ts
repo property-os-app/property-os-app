@@ -80,7 +80,7 @@ describe("validateOldLease", () => {
   });
 
   it("needs one primary and at most 10 tenants", () => {
-    expect(validateOldLease(filled({ primaryKey: "" }), TODAY).tenants).toBe("Choose the primary tenant.");
+    expect(validateOldLease(filled({ primaryKey: "" }), TODAY).tenants).toBe("Choose the main tenant.");
     const many = Array.from({ length: 11 }, (_, i) => fresh(i));
     expect(validateOldLease(filled({ tenants: many, primaryKey: "new-0" }), TODAY).tenants).toBe("A lease can have at most 10 tenants.");
     expect(validateOldLease(filled({ tenants: many.slice(1), primaryKey: "new-1" }), TODAY).tenants).toBeUndefined();

@@ -11,6 +11,7 @@ import type { useLeases } from "@/features/leases/hooks";
 import type { LeasePageState } from "@/features/leases/LeasePage";
 import { LeaseBadge } from "@/features/leases/LeaseParts";
 import { leasePeriod } from "@/features/leases/stats";
+import { isCoTenant } from "@/features/tenants/stats";
 import type { Lease } from "@/types/lease";
 
 const leasePath = (l: Lease) => `/leases/${encodeURIComponent(l.id)}`;
@@ -36,7 +37,9 @@ export function TenantLeasesTab({
   const state = query.isError ? "error" : query.isPending ? "loading" : leases.length === 0 ? "empty" : "ideal";
   const empty = { title: "No leases", description: "Not on any lease yet." };
   const error = { title: "Couldn't load leases", description: errorText(query.error), onRetry: () => void query.refetch() };
-  const role = (l: Lease) => (l.tenants.find((t) => t.id === tenantId)?.isPrimary ? "Primary" : "Co-tenant");
+  // The rent is the main tenant's: a dash on leases where this tenant is a co-tenant.
+  const rent = (l: Lease) => (l.rent === null || isCoTenant(l, tenantId) ? <Dash /> : <Num>{formatCurrency(l.rent)}</Num>);
+  const role = (l: Lease) => (l.tenants.find((t) => t.id === tenantId)?.isPrimary ? "Main tenant" : "Co-tenant");
   const columns: Column<Lease>[] = [
     { key: "number", header: "Lease", cell: (l) => <span className="font-semibold">{l.leaseNumber}</span> },
     {
@@ -50,7 +53,7 @@ export function TenantLeasesTab({
       ),
     },
     { key: "period", header: "Period", cell: (l) => leasePeriod(l) ?? <Dash /> },
-    { key: "rent", header: "Rent", align: "right", cell: (l) => <Num>{formatCurrency(l.rent)}</Num> },
+    { key: "rent", header: "Rent", align: "right", cell: rent },
     { key: "status", header: "Status", cell: (l) => <LeaseBadge lease={l} /> },
     { key: "role", header: "Role", cell: role },
   ];
@@ -78,7 +81,7 @@ export function TenantLeasesTab({
               title={l.leaseNumber}
               subtitle={`${unitLabel(l.unit.unitNumber)} · ${l.unit.property.name}`}
               badge={<LeaseBadge lease={l} />}
-              amount={{ label: "Rent", value: l.rent === null ? <Dash /> : <Num>{formatCurrency(l.rent)}</Num> }}
+              amount={{ label: "Rent", value: rent(l) }}
               facts={[
                 { label: "Period", value: leasePeriod(l) ?? <Dash /> },
                 { label: "Role", value: role(l) },

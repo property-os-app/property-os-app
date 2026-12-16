@@ -20,8 +20,9 @@ const orNotProvided = (value: string | null | undefined) => (value?.trim() ? val
 /**
  * The tenant's ACTIVE lease: unit, lease number and period, badge, "Open lease" (with `leaseState`), Rent / Balance / Lease
  * ends tiles. `credit`: the ledger's summary.credit, shown as "Credit $X" instead of the balance.
+ * `coTenant`: reference only, so just the Lease ends tile (no rent or balance).
  */
-export function TenantCurrentLease({ lease, leaseState, credit, onEnd }: { lease: Lease; leaseState: LeasePageState; credit: string | null; onEnd?: () => void }) {
+export function TenantCurrentLease({ lease, leaseState, credit, coTenant, onEnd }: { lease: Lease; leaseState: LeasePageState; credit: string | null; coTenant?: boolean; onEnd?: () => void }) {
   const navigate = useNavigate();
   const due = dueState(lease);
   return (
@@ -43,14 +44,18 @@ export function TenantCurrentLease({ lease, leaseState, credit, onEnd }: { lease
       }
     >
       <IconTileGrid>
-        <IconTile icon={<CalendarClock strokeWidth={1.5} />} label="Rent" value={<Num>{formatCurrency(lease.rent)}</Num>} note={paymentFrequencyLabels[lease.paymentFrequency]} />
-        <IconTile
-          icon={<Scale strokeWidth={1.5} />}
-          label="Balance"
-          value={<Num>{balanceValueText(lease.balance, credit)}</Num>}
-          valueClassName={balanceToneClass[balanceTone(due, credit)]}
-          note={credit ? "Paid ahead" : dueNote(due)}
-        />
+        {!coTenant && (
+          <>
+            <IconTile icon={<CalendarClock strokeWidth={1.5} />} label="Rent" value={<Num>{formatCurrency(lease.rent)}</Num>} note={paymentFrequencyLabels[lease.paymentFrequency]} />
+            <IconTile
+              icon={<Scale strokeWidth={1.5} />}
+              label="Balance"
+              value={<Num>{balanceValueText(lease.balance, credit)}</Num>}
+              valueClassName={balanceToneClass[balanceTone(due, credit)]}
+              note={credit ? "Paid ahead" : dueNote(due)}
+            />
+          </>
+        )}
         <IconTile icon={<CalendarCheck strokeWidth={1.5} />} label="Lease ends" value={formatDate(lease.endDate)} note={leaseEndsNote(lease)} />
       </IconTileGrid>
     </SectionCard>

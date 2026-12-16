@@ -26,7 +26,7 @@ Pieces of the detail pages (`/properties/:id`, `/leases/:id`, `/tenants/:id`, `/
 - `NoProperties({ onAdd })`: the page body when the user has no properties. With `property.create`: owner "Add your first property", manager "No properties assigned to you yet" / "Add a property (you'll manage it), or ask the owner to assign you one.", both with an Add property button that calls `onAdd`. Without it: "Ask the owner to assign you a property." Used by Dashboard, Properties, Units, Leases and Rent Roll.
 
 ## rentReminder.ts
-- `rentReminderLinks(input)`: Call (tel:) and Email reminder (mailto:) links for an overdue lease: To the primary tenant, CC co-tenants, subject "Rent reminder – {property} {unit}", the reminder body (balance and due date via `format.ts`, days via `daysSince`, signed with the user's name). `tel` / `mailto` are null without a phone / email. Used by the lease page and the Rent Roll menu. The body quotes `overdue` ("your rent of $1,200.00 … is 12 days overdue"), never the whole balance (it can include rent billed early); `overdue: null` leaves the amount out.
+- `rentReminderLinks(input)`: Call (tel:) and Email reminder (mailto:) links for an overdue lease: To the main tenant only (co-tenants are never CC'd), subject "Rent reminder – {property} {unit}", the reminder body (balance and due date via `format.ts`, days via `daysSince`, signed with the user's name). `tel` / `mailto` are null without a phone / email. Used by the lease page and the Rent Roll menu. The body quotes `overdue` ("your rent of $1,200.00 … is 12 days overdue"), never the whole balance (it can include rent billed early); `overdue: null` leaves the amount out.
 - `RentReminderInput`, `RentReminderLinks`: its types.
 
 ## ContactLink.tsx
@@ -60,7 +60,7 @@ Phone (under md) toolbar pieces; desktop toolbars use only the compact `SortSele
 
 ## listView.ts
 - `ListView`: "cards" | "table", a main list's desktop view.
-- `useListView(page, fallback)`: the saved choice (`useStoredView`, key `propertyos.{page}.view`). Used by Properties and Tenants (default Cards) and Leases, Units, Rent Roll (default Table). Phones ignore it (always cards).
+- `useListView(page, fallback)`: the saved choice (`useStoredView`, key `propertyos.{page}.view`). Used by Properties (default Cards; Tenants saves its 3 views under the same key pattern, `tenants/viewParam.ts`) and Leases, Units, Rent Roll (default Table). Phones ignore it (always cards).
 - `BoardView`: "board" | "table". `useBoardView(page, fallback)`: the same for Maintenance (default Board; phones use it too).
 
 ## ViewToggle.tsx

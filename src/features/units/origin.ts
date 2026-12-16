@@ -2,8 +2,9 @@
 import type { ModuleKey } from "@/components/organisms";
 import { unitLabel } from "@/lib/labels";
 import type { Crumb } from "@/features/shared/DetailParts";
+import { byPropertyCrumb } from "@/features/tenants/origin";
 
-export type UnitOrigin = "units" | "property" | "rent-roll" | "lease";
+export type UnitOrigin = "units" | "property" | "rent-roll" | "lease" | "tenants";
 
 /** Router state from every link into /units/:id. Without `from` (pasted link, new tab) the parent is Units (or the Rent Roll year from the URL). */
 export interface UnitPageState {
@@ -34,6 +35,7 @@ export function unitParent(state: UnitPageState | null | undefined, search: URLS
   if (state?.from === "lease" && state.lease) {
     return { parent: { label: `Lease ${state.lease.number}`, to: `/leases/${encodeURIComponent(state.lease.id)}` }, nav: "leases", backInHistory };
   }
+  if (state?.from === "tenants") return { parent: byPropertyCrumb, nav: "tenants", backInHistory };
   const year = rentRollYear(search);
   if (year) return { parent: { label: `Rent Roll · ${year}`, to: `/rent-roll?view=year&year=${year}` }, nav: "rentroll", backInHistory };
   return { parent: { label: "Units", to: "/units" }, nav: "units", backInHistory };

@@ -18,12 +18,10 @@ import { PropertyCard, PropertyCardSkeleton, type PropertyRow } from "@/features
 import { PropertyFormModal } from "@/features/properties/PropertyFormModal";
 import { propertySorts } from "@/features/properties/propertySorts";
 import {
-  activeRentCentsByProperty,
+  buildPropertyRows,
   countUnits,
-  emptyCounts,
   occupancy,
   typeBreakdown,
-  unitCountsByProperty,
   unitStatusNote,
 } from "@/features/properties/stats";
 import { ValueSummaryCards } from "@/features/properties/ValueSummary";
@@ -71,20 +69,9 @@ export function PropertiesPage() {
   const [editing, setEditing] = useState<Property | null>(null);
   const onEdit = canEdit ? setEditing : undefined;
 
-  const countsByProperty = useMemo(() => unitCountsByProperty(units.data ?? []), [units.data]);
-  const rentByProperty = useMemo(() => activeRentCentsByProperty(leases.data ?? []), [leases.data]);
-  const rows = useMemo<PropertyRow[] | undefined>(
-    () =>
-      properties.data?.map((property) => {
-        const counts = countsByProperty.get(property.id) ?? emptyCounts;
-        return {
-          property,
-          counts,
-          occupancy: occupancy(counts),
-          rentCents: rentByProperty.get(property.id) ?? 0,
-        };
-      }),
-    [properties.data, countsByProperty, rentByProperty],
+  const rows = useMemo(
+    () => properties.data && buildPropertyRows(properties.data, units.data ?? [], leases.data ?? []),
+    [properties.data, units.data, leases.data],
   );
 
   const table = useClientTable<PropertyRow, Filters>({

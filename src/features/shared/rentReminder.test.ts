@@ -30,6 +30,12 @@ describe("rentReminderLinks", () => {
     expect(body({ ...input, overdue: null })).toContain("your rent for Maple Court, Unit 4B is 23 days overdue");
   });
 
+  it("goes to the main tenant only: no CC", () => {
+    const url = new URL(rentReminderLinks(input).mailto!);
+    expect(decodeURIComponent(url.pathname)).toBe("grace@example.com");
+    expect(url.searchParams.has("cc")).toBe(false);
+  });
+
   it("no email or phone: no links", () => {
     const links = rentReminderLinks({ ...input, email: null, phone: null });
     expect(links.mailto).toBeNull();

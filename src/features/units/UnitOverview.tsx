@@ -3,7 +3,7 @@ import { Bath, CalendarCheck, CalendarClock, DoorOpen, FileText, Layers, Pencil,
 import { Avatar, Badge, Button, Num } from "@/components/atoms";
 import { Card, EmptyState, IconTile, IconTileGrid, SectionCard, StatusBadge } from "@/components/molecules";
 import { formatCurrency, formatDate } from "@/lib/format";
-import { unitStatusLabels, unitTypeLabels } from "@/lib/labels";
+import { unitBedsBaths, unitStatusLabels } from "@/lib/labels";
 import type { LeasePageState } from "@/features/leases/LeasePage";
 import { LeaseBadge } from "@/features/leases/LeaseParts";
 import { balanceTone, balanceToneClass, balanceValueText, dueNote, dueState, leaseEndsNote, leasePeriod } from "@/features/leases/stats";
@@ -53,7 +53,7 @@ export function UnitCurrentLease({
         <IconTile
           bareIcon
           icon={<Avatar name={tenant?.fullName ?? "-"} size={40} />}
-          label="Primary tenant"
+          label="Main tenant"
           value={tenant?.fullName ?? <NotSet />}
           badge={
             due.kind === "overdue" ? (
@@ -117,7 +117,7 @@ export function UnitInfoCard({ unit, onEdit }: { unit: Unit; onEdit?: () => void
       }
     >
       <IconTileGrid>
-        <IconTile icon={<DoorOpen strokeWidth={1.5} />} label="Type" value={unitTypeLabels[unit.unitType]} />
+        <IconTile icon={<DoorOpen strokeWidth={1.5} />} label="Type" value={unitBedsBaths(unit.unitType, null)} />
         <IconTile icon={<Bath strokeWidth={1.5} />} label="Bathrooms" value={unit.bathrooms ?? <NotSet />} />
         <IconTile icon={<Layers strokeWidth={1.5} />} label="Floor" value={unit.floor ?? <NotSet />} />
         <IconTile icon={<Ruler strokeWidth={1.5} />} label="Floor area" value={unit.floorArea === null ? <NotSet /> : <Num>{floorAreaText(unit.floorArea)}</Num>} />

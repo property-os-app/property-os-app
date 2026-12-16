@@ -116,7 +116,7 @@ export function UnitsPage() {
     : { title: "No units match your filters", description: "Try another search or status.", action: <Button onClick={table.clearFilters}>Clear filters</Button> };
   const error = { title: "Couldn't load units", description: failed ? errorText(failed.error) : undefined, onRetry: retry };
 
-  const search = <SearchInput placeholder="Search unit, property or tenant" value={table.search} onChange={(e) => table.setSearch(e.target.value)} />;
+  const search = <SearchInput containerClassName="md:min-w-60" placeholder="Search unit, property or tenant" value={table.search} onChange={(e) => table.setSearch(e.target.value)} />;
   const propertySelect = (id?: string) => (
     <Select id={id} aria-label={id ? undefined : "Property"} value={scope ?? "all"} onChange={(e) => setPropertyId(e.target.value === "all" ? null : e.target.value)}>
       <option value="all">All properties</option>

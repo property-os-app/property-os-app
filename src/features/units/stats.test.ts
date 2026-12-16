@@ -7,8 +7,8 @@ const unit = (over: Partial<Unit> = {}) =>
 
 describe("units without a rent or floor area", () => {
   it("unitSummary leaves out what isn't set", () => {
-    expect(unitSummary(unit())).toBe("1 bd / 1 ba · 750 sq ft · Listed rent $1,450.00");
-    expect(unitSummary(unit({ floorArea: null, monthlyRent: null, floor: 2 }))).toBe("1 bd / 1 ba · Floor 2");
+    expect(unitSummary(unit())).toBe("1 bed · 1 bath · 750 sq ft · Listed rent $1,450.00");
+    expect(unitSummary(unit({ floorArea: null, monthlyRent: null, floor: 2 }))).toBe("1 bed · 1 bath · Floor 2");
     expect(unitSummary(unit({ monthlyRent: "0.00" }))).toContain("Listed rent $0.00");
   });
 

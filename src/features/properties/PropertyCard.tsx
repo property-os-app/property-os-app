@@ -72,21 +72,28 @@ function Stat({ label, value, className }: { label: string; value: ReactNode; cl
 
 export interface PropertyCardProps {
   row: PropertyRow;
-  /** The photo area on top (a neutral block without a photo). Off when no property in the list has one. */
-  showPhoto: boolean;
+  /** The photo area on top (a neutral block without a photo). Off when no property in the list has one; always on when compact. */
+  showPhoto?: boolean;
   /** Owner: current value, gain and purchase price. */
-  showMoney: boolean;
+  showMoney?: boolean;
   onEdit?: (property: Property) => void;
+  /** The tenants By property view: a shorter photo, and no value, purchase or footer lines. */
+  compact?: boolean;
+  /** Photo area classes: another height (a wide banner), or a placeholder colour that stands out on a panel. */
+  photoClassName?: string;
+  /** Where the property page's Back goes. */
+  from?: PropertyPageState["from"];
 }
 
-/** Card of the Cards view. A link stretched over it opens /properties/:id; the Zillow icon and the ⋮ sit above it. */
-export function PropertyCard({ row, showPhoto, showMoney, onEdit }: PropertyCardProps) {
+/** Card of the Cards view, and `compact` in the tenants By property view. A link stretched over it opens /properties/:id; the Zillow icon and the ⋮ sit above it. */
+export function PropertyCard({ row, showPhoto, showMoney, onEdit, compact, photoClassName, from = "properties" }: PropertyCardProps) {
   const { property, counts, occupancy, rentCents } = row;
   const navigate = useNavigate();
+  const withPhoto = showPhoto || compact;
   const status = propertyStatus(counts);
   const facts = factsLine(property);
   const path = `/properties/${property.id}`;
-  const state = { from: "properties" } satisfies PropertyPageState;
+  const state = { from } satisfies PropertyPageState;
   const { purchasePrice, purchaseDate, currentValue } = property;
   const bought = [
     showMoney && purchasePrice !== null && `Purchase price ${formatCurrency(purchasePrice)}`,
@@ -94,8 +101,8 @@ export function PropertyCard({ row, showPhoto, showMoney, onEdit }: PropertyCard
   ].filter(Boolean);
   return (
     <Card padding="none" className="relative flex h-full flex-col transition-colors duration-fast hover:border-border-strong">
-      {showPhoto && (
-        <PropertyImage property={property} className="h-40 shrink-0 rounded-t-card">
+      {withPhoto && (
+        <PropertyImage property={property} className={cn("shrink-0 rounded-t-card", compact ? "h-30" : "h-40", photoClassName)}>
           <span className="absolute inset-x-3 top-3 flex flex-wrap gap-1.5">
             <PropertyTags property={property} onPhoto />
           </span>
@@ -103,7 +110,7 @@ export function PropertyCard({ row, showPhoto, showMoney, onEdit }: PropertyCard
       )}
       <Link to={path} state={state} aria-label={`Open property ${property.name}`} className="absolute inset-0 rounded-card focus-visible:focus-ring" />
       <div className="pointer-events-none relative flex flex-1 flex-col gap-3.5 p-5">
-        {!showPhoto && (
+        {!withPhoto && (
           <div className="-mb-1 flex flex-wrap gap-1.5">
             <PropertyTags property={property} />
           </div>
@@ -126,7 +133,7 @@ export function PropertyCard({ row, showPhoto, showMoney, onEdit }: PropertyCard
           </div>
         </div>
         <Bar value={occupancy ?? 0} />
-        {((showMoney && currentValue !== null) || bought.length > 0) && (
+        {!compact && ((showMoney && currentValue !== null) || bought.length > 0) && (
           <div className="flex flex-col gap-1">
             {showMoney && currentValue !== null && (
               <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
@@ -139,12 +146,14 @@ export function PropertyCard({ row, showPhoto, showMoney, onEdit }: PropertyCard
             {bought.length > 0 && <Caption className="tabular">{bought.join(" · ")}</Caption>}
           </div>
         )}
-        <div className="mt-auto flex items-center justify-between gap-3 border-t border-border-subtle pt-3">
-          <ManagerLine managers={property.managers} />
-          <span className="pointer-events-auto relative">
-            <PropertyRowActions property={property} onView={() => void navigate(path, { state })} onEdit={onEdit} />
-          </span>
-        </div>
+        {!compact && (
+          <div className="mt-auto flex items-center justify-between gap-3 border-t border-border-subtle pt-3">
+            <ManagerLine managers={property.managers} />
+            <span className="pointer-events-auto relative">
+              <PropertyRowActions property={property} onView={() => void navigate(path, { state })} onEdit={onEdit} />
+            </span>
+          </div>
+        )}
       </div>
     </Card>
   );

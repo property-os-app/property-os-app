@@ -4,7 +4,7 @@
  */
 import { addDaysISO, centsToAmount, parseDateOnly, todayUTC, toCents } from "@/lib/format";
 import { isFileError } from "@/features/documents/form";
-import { MAX_TAGS } from "@/features/leases/stats";
+import { friendlyLeaseMessage, MAX_TAGS } from "@/features/leases/stats";
 import { EMAIL_MESSAGE, isEmailOrEmpty } from "@/features/tenants/form";
 import type { LeaseHistoryBody, NewLeaseTenant } from "@/types/lease";
 
@@ -154,7 +154,7 @@ export function validateOldLease(v: OldLeaseValues, today = todayUTC()): OldLeas
   if (!v.unitId) errors.unitId = "Choose a unit.";
   if (v.tenants.length === 0) errors.tenants = "Add at least one tenant.";
   else if (v.tenants.length > MAX_OLD_LEASE_TENANTS) errors.tenants = `A lease can have at most ${MAX_OLD_LEASE_TENANTS} tenants.`;
-  else if (!v.tenants.some((t) => t.key === v.primaryKey)) errors.tenants = "Choose the primary tenant.";
+  else if (!v.tenants.some((t) => t.key === v.primaryKey)) errors.tenants = "Choose the main tenant.";
   const rows = newTenantErrors(v.tenants);
   if (Object.keys(rows).length > 0) errors.newTenants = rows;
   if (!v.startDate) errors.startDate = "Enter the start date.";
@@ -268,8 +268,9 @@ export function oldLeaseServerErrors(err: OldLeaseServerError, tenants: OldLease
       byRow[twiceRow.key] = { ...byRow[twiceRow.key], email: "Another new tenant has this email." };
     } else {
       const field = oldLeaseErrorField(message, err.status);
-      if (field) errors[field] = [errors[field], message].filter(Boolean).join(" ");
-      else top.push(message);
+      const text = friendlyLeaseMessage(message);
+      if (field) errors[field] = [errors[field], text].filter(Boolean).join(" ");
+      else top.push(text);
     }
   }
   if (Object.keys(byRow).length > 0) errors.newTenants = byRow;

@@ -192,15 +192,18 @@ export interface MergeFieldGroup {
   fields: MergeField[];
 }
 
-/** Fields grouped by `group` in API order, keeping only those whose label, key, group or sample contains `query` (any case). Empty groups are left out. */
+/** The API's group name as we show it: "Primary tenant" reads "Main tenant", our word for that tenant. */
+const groupLabel = (group: string) => (group === "Primary tenant" ? "Main tenant" : group);
+
+/** Fields grouped by `group` (shown with `groupLabel`) in API order, keeping only those whose label, key, group or sample contains `query` (any case). Empty groups are left out. */
 export function groupMergeFields(fields: MergeField[], query = ""): MergeFieldGroup[] {
   const q = query.trim().toLowerCase();
   const groups: MergeFieldGroup[] = [];
   for (const f of fields) {
-    if (q && ![f.label, f.key, f.group, f.sample].some((s) => s.toLowerCase().includes(q))) continue;
-    let g = groups.find((x) => x.group === f.group);
+    if (q && ![f.label, f.key, groupLabel(f.group), f.sample].some((s) => s.toLowerCase().includes(q))) continue;
+    let g = groups.find((x) => x.group === groupLabel(f.group));
     if (!g) {
-      g = { group: f.group, fields: [] };
+      g = { group: groupLabel(f.group), fields: [] };
       groups.push(g);
     }
     g.fields.push(f);

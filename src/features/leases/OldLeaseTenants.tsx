@@ -83,8 +83,8 @@ export function OldLeaseTenants({ value, onChange, errors, canAddNew, disabled }
             const primary = (
               <Radio
                 name="ol-primary"
-                label="Primary"
-                aria-label={`Primary tenant: ${name}`}
+                label="Main tenant"
+                aria-label={`Main tenant: ${name}`}
                 checked={value.primaryKey === row.key}
                 disabled={disabled}
                 onChange={() => onChange({ ...value, primaryKey: row.key })}

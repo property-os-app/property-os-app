@@ -2,6 +2,9 @@
 import type { ModuleKey } from "@/components/organisms";
 import type { Crumb } from "@/features/shared/DetailParts";
 
+/** The By property view: where Back goes from a property or unit page opened there. Change it here if the view moves to its own page. */
+export const byPropertyCrumb: Crumb = { label: "Tenants", to: "/tenants?view=property" };
+
 export type TenantOrigin = "tenants" | "lease" | "unit" | "tenant";
 
 /** Router state from every link into /tenants/:id. Without `from` (pasted link, new tab) the parent is Tenants. */

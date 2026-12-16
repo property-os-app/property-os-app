@@ -84,12 +84,12 @@ Links that open the user's own phone and email apps (no backend).
 - `cn(...classes)`: merges Tailwind class lists (clsx + tailwind-merge).
 
 ## labels.ts
-- One `...Labels` map per enum in ../property-os-api/docs/frontend-handoff/API.md section 2 (`propertyTypeLabels`, `unitTypeLabels` "1 BR", `paymentMethodLabels` "ACH bank transfer" (the API's order, Other last), `chargeTypeLabels`, `rentStatusLabels`, `priorityLabels`, `ticketStatusLabels` (flow order), ...). Status labels come from the design system `statusLabel`.
+- One `...Labels` map per enum in ../property-os-api/docs/frontend-handoff/API.md section 2 (`propertyTypeLabels`, `unitTypeLabels` "1 bed", `paymentMethodLabels` "ACH bank transfer" (the API's order, Other last), `chargeTypeLabels`, `rentStatusLabels`, `priorityLabels`, `ticketStatusLabels` (flow order), ...). Status labels come from the design system `statusLabel`.
 - `labelOptions(labels)`: `[{ value, label }]` for a Select.
 - `paymentMethodLabel(method)`: how a method is shown ("Deposit applied" for the system-only DEPOSIT); an unknown value gets a readable fallback. `paymentMethodLabels` lists only the 7 methods a user can pick, so no select ever offers DEPOSIT. `readableValue(value)`: "APPLE_PAY" -> "Apple pay". `referenceHint(method)`: "Transaction ID (optional)" for Venmo and Zelle.
 - `plural(count, singular, plural?)`: "1 unit" / "3 units".
 - `unitLabel(unitNumber)`: how a unit is named everywhere: "Unit " only when the number starts with a digit ("2" -> "Unit 2", "4B" -> "Unit 4B"); otherwise as entered ("Unit 1", "UNIT 1", "House", "Office"), so nothing reads "Unit Unit 1".
-- `unitLayout(unitType, bathrooms)`: "1 bd / 1 ba", "Studio / 1 ba", or "3 bd" when bathrooms is null.
+- `unitBedsBaths(unitType, bathrooms)`: "2 beds · 1 bath", "Studio", or "3 beds" when bathrooms is null. How a unit's layout reads everywhere.
 
 ## files.ts
 - `FileRule`: allowed types (MIME and extensions), inclusive byte limit and the words for messages; `byExtension`: the extension decides. `DOCUMENT_RULE` (PDF, images with WebP, GIF and HEIC, Word, Excel, OpenDocument, CSV, TXT, RTF; 20 MB; by extension), `DOCUMENT_HINT` (the hint under every document upload box), `PHOTO_RULE` (JPEG, PNG, WebP, 5 MB).

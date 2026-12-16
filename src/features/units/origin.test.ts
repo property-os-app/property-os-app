@@ -20,6 +20,10 @@ describe("unitParent", () => {
     expect(unitParent({ from: "lease", lease: { id: "l1", number: "LSE-1" } }, none).parent).toEqual({ label: "Lease LSE-1", to: "/leases/l1" });
   });
 
+  it("from the tenants By property view", () => {
+    expect(unitParent({ from: "tenants" }, none)).toEqual({ parent: { label: "Tenants", to: "/tenants?view=property" }, nav: "tenants", backInHistory: true });
+  });
+
   it("from the yearly Rent Roll, also as a pasted link", () => {
     const search = new URLSearchParams("from=rent-roll&view=year&year=2026");
     expect(unitParent({ from: "rent-roll" }, search)).toEqual({ parent: { label: "Rent Roll · 2026", to: "/rent-roll?view=year&year=2026" }, nav: "rentroll", backInHistory: true });
