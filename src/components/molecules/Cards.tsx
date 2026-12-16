@@ -2,6 +2,7 @@ import * as React from "react";
 import { cn } from "@/lib/cn";
 import { Overline, Display, FitNumber, HeroStat, Small, Caption } from "@/components/atoms/Typography";
 import { Delta } from "@/components/atoms/Badge";
+import { InfoHint } from "@/components/molecules/InfoHint";
 
 /** Surface-1 card with 1px border, no shadow. */
 export interface CardProps extends React.HTMLAttributes<HTMLDivElement> {
@@ -38,6 +39,8 @@ export function CardHeader({ title, description, action, className }: { title: R
 
 export interface KpiCardProps {
   label: string;
+  /** Explanation behind an info icon next to the label. Not on a clickable card (a button can't sit inside a link). */
+  hint?: string;
   value: React.ReactNode;
   tone?: "default" | "success" | "danger" | "warning";
   delta?: { direction: "up" | "down" | "flat"; label: string };
@@ -55,7 +58,7 @@ export interface KpiCardProps {
  * Inside a KpiRow the card is a 4-row subgrid, so labels, values, chips and notes start at the same height in every card
  * of a row (a card without a chip leaves that line empty). Elsewhere it is a plain stack.
  */
-export function KpiCard({ label, value, tone = "default", delta, note, href, onClick, renderLink, className }: KpiCardProps) {
+export function KpiCard({ label, hint, value, tone = "default", delta, note, href, onClick, renderLink, className }: KpiCardProps) {
   const interactive = Boolean(href || onClick);
   const classes = cn(
     // Spacing is margin on the chip and note, not row gap, so an empty line takes no space.
@@ -65,7 +68,14 @@ export function KpiCard({ label, value, tone = "default", delta, note, href, onC
   );
   const content = (
     <>
-      <Overline>{label}</Overline>
+      {hint && !interactive ? (
+        <div className="flex items-start gap-1.5">
+          <Overline>{label}</Overline>
+          <InfoHint text={hint} label={`About ${label.toLowerCase()}`} />
+        </div>
+      ) : (
+        <Overline>{label}</Overline>
+      )}
       <Display className={cn("mt-2", tone === "success" && "text-success", tone === "danger" && "text-danger", tone === "warning" && "text-warning")}>{typeof value === "string" ? <FitNumber>{value}</FitNumber> : value}</Display>
       <div className={cn(delta && "mt-2")}>{delta && <Delta direction={delta.direction} className="max-w-full whitespace-normal [&>svg]:shrink-0">{delta.label}</Delta>}</div>
       <div className={cn(note && "mt-2")}>{note && <Caption className="block">{note}</Caption>}</div>

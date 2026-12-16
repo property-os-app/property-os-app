@@ -110,7 +110,11 @@ Links that open the user's own phone and email apps (no backend).
 - `applyServerErrorBy(setError, error, fieldOf)`: the same, but `fieldOf(message)` picks the field or null (messages that don't start with a field name, e.g. a 409 under Name).
 
 ## useClientTable.ts
-- `useClientTable({ rows, searchText, initialFilters, matchFilters, filterValues, sorts, initialSort, pageSize, inUrl })`: search, filters, sort (text / number / money via `toCents` / "YYYY-MM-DD" date) and 25-row pages on the client. With `inUrl` (list pages) the state lives in the URL query, every change replaces the history entry without a scroll jump, and the search reaches the URL after 300 ms; without it, in memory (a table inside a page). Back to page 1 on search or filter change. `setPage` scrolls the `listId` element's top into view when it is off screen. Returns `pageRows`, `showPagination`, `summary`, `clearFilters`, `resetFilters` (filters only, keeps the search), `isFiltered`, `activeFilterCount` (filters not at their start value), `listId`...
+- `useClientTable({ rows, searchText, initialFilters, matchFilters, filterValues, sorts, initialSort, pageSize, inUrl })`: search, filters, sort (text / number / money via `toCents` / "YYYY-MM-DD" date) and 25-row pages on the client. With `inUrl` (list pages) the state lives in the URL query, every change replaces the history entry without a scroll jump, and the search reaches the URL after 300 ms; without it, in memory (a table inside a page). Back to page 1 on search or filter change. `setPage` scrolls the `listId` element's top into view when it is off screen. Returns `pageRows`, `showPagination`, `summary`, `clearFilters`, `resetFilters` (filters only, keeps the search), `isFiltered`, `activeFilterCount` (filters not at their start value), `listId`... `sectionPageKeys`: page keys of sections that page on their own, dropped on a search or filter change.
+- `scrollToList(id)`: scrolls a list's top back into view when it is off screen (after a page change).
+
+## useSectionPage.ts
+- `useSectionPage(rows, pageKey, pageSize?)`: pages for one section of a page whose sections share one `useClientTable` (the Leases page: Current `page`, Archive `archivePage`); the page is in the URL under `pageKey`. Returns `pageRows`, `page`, `pageCount`, `total`, `showPagination`, `summary`, `setPage`, `listId`.
 
 ## useServerTable.ts
 - `useServerTable({ initialFilters, filterValues, sortKeys, initialSort })`: list state for a paginated API (Expenses). Same URL keys as `useClientTable` (`?q=&{filter}=&sort=&page=`, replace without a scroll jump); the box shows `search` at once and `savedSearch` (send this) follows after 300 ms. `setFilter` / `setFilters` / `clearFilters` / `resetFilters` go back to page 1; `setPage` scrolls the `listId` element into view. The page builds the request; rows and page count come from the answer.
@@ -119,6 +123,7 @@ Links that open the user's own phone and email apps (no backend).
 ## tableParams.ts
 - `readTableParams(params, defaults)`: a table's state from query params (`q`, filter keys, `sort=key-asc|desc`, `page`); missing or invalid values fall back to the defaults.
 - `writeTableParams(params, state, defaults)`: sets those keys, leaving out defaults and keeping other keys (e.g. `month`).
+- `readPage(params, key?)`: the page number under a key; 1 when missing or invalid.
 - `FilterValues`: allowed values per filter, a list or a check returning true / false / undefined (undefined = data still loading, keep the value).
 - `SEARCH_KEY`, `SORT_KEY`, `PAGE_KEY`, `TableParams`, `TableDefaults`.
 - `SortKind`, `SortColumn`: sort column types.

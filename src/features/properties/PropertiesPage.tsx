@@ -24,7 +24,7 @@ import {
   typeBreakdown,
   unitStatusNote,
 } from "@/features/properties/stats";
-import { ValueSummaryCards } from "@/features/properties/ValueSummary";
+import { PortfolioCards } from "@/features/properties/PortfolioCards";
 import { MobileFilters, SortSelect } from "@/features/shared/MobileFilters";
 import { useListView } from "@/features/shared/listView";
 import { ViewToggle } from "@/features/shared/ViewToggle";
@@ -44,8 +44,8 @@ const matchFilters = (r: PropertyRow, f: Filters) =>
   (f.manager === "all" || r.property.managers.some((m) => m.id === f.manager));
 
 /**
- * /properties: KPIs (the Owner gets the portfolio value), toolbar and the Cards or Table view; sorted in the browser, newest first by default. Ignores the sidebar property scope on purpose.
- * Unit totals and managers come with each property; GET /units is only for the counts by status (occupancy, vacant).
+ * /properties: KPIs (the Owner gets `PortfolioCards`), toolbar and the Cards or Table view; sorted in the browser, newest first by default. Ignores the sidebar property scope on purpose.
+ * Unit totals and managers come with each property; GET /units is only for the counts by status (occupancy, vacant), GET /leases for rent.
  */
 export function PropertiesPage() {
   const { me } = useAuth();
@@ -166,18 +166,18 @@ export function PropertiesPage() {
 
       <KpiRow className={showMoney ? undefined : "lg:grid-cols-3"}>
         {showMoney ? (
-          <ValueSummaryCards />
+          <PortfolioCards properties={properties.data ?? []} units={allUnits} leases={leases.data ?? []} ready={ready} kpi={kpi} />
         ) : (
           <>
             <KpiCard label="Total properties" value={kpi(properties.data?.length ?? 0)} note={ready ? typeBreakdown(properties.data ?? []) : undefined} />
             <KpiCard label="Total units" value={kpi(totalUnits)} note={ready ? unitStatusNote(allUnits) : undefined} />
+            <KpiCard
+              label="Occupancy"
+              value={kpi(formatPercent(occupancy(allUnits)))}
+              note={ready ? `${allUnits.OCCUPIED} of ${plural(allUnits.total, "unit")}` : undefined}
+            />
           </>
         )}
-        <KpiCard
-          label="Occupancy"
-          value={kpi(formatPercent(occupancy(allUnits)))}
-          note={ready ? `${allUnits.OCCUPIED} of ${plural(allUnits.total, "unit")}` : undefined}
-        />
       </KpiRow>
 
       {isMobile ? (

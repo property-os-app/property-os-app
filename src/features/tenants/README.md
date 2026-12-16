@@ -1,6 +1,6 @@
 # src/features/tenants
 
-Tenants: the directory page (/tenants) with Cards / Table / By property views, the tenant page (/tenants/:id), the add / edit modal and delete. GET /tenants returns every tenant for both roles (on purpose); lease data comes from GET /leases, which is scoped, so a manager sees "No lease" for tenants without a lease on an assigned property. The Property select is the sidebar scope.
+Tenants: the directory page (/tenants) with By property (the default) / Cards / Table views, the tenant page (/tenants/:id), the add / edit modal and delete. GET /tenants returns every tenant for both roles (on purpose); lease data comes from GET /leases, which is scoped, so a manager sees "No lease" for tenants without a lease on an assigned property. The Property select is the sidebar scope.
 
 Co-tenant rule: only the main tenant (`isPrimary` in the API) shows money. A co-tenant is reference only: no balance, rent status, rent, red strip or End lease, anywhere. Use `row.paying`, never `row.current`, for money.
 
@@ -39,10 +39,10 @@ Co-tenant rule: only the main tenant (`isPrimary` in the API) shows money. A co-
 - `unitFacts(group)`: "2 beds · 1 bath · 850 sq ft · Rent $2,850.00" (the lease's rent, else "Listed rent"), only what is set. Types: `Household`, `UnitGroup`, `PropertyGroup`, `TenantsByPropertyData`, `ByPropertyFilter`. Tests: `byProperty.test.ts` (also `viewParam.ts`).
 
 ## viewParam.ts
-- `TenantsView`, `tenantsViewOf(param, saved)`, `tenantsViewParams(prev, next)`, `useSavedTenantsView()`: a valid ?view= (cards, table, property), else the last chosen view (localStorage `propertyos.tenants.view`); switching writes ?view= and keeps the search, filters and sort.
+- `TenantsView`, `tenantsViewOf(param, saved)`, `tenantsViewParams(prev, next)`, `useSavedTenantsView()`: a valid ?view= (property, cards, table), else the last chosen view (localStorage `propertyos.tenants.view`), else `DEFAULT_TENANTS_VIEW` (By property); switching writes ?view= and keeps the search, filters and sort.
 
 ## TenantsViewSwitch.tsx
-- `TenantsViewSwitch`: Cards | Table | By property in the page header (phones: Cards | By property).
+- `TenantsViewSwitch`: By property | Cards | Table in the page header (phones: By property | Cards), selected in green (`SegmentedControl accent`).
 
 ## TenantsByProperty.tsx
 - `TenantsByProperty({ scope?, search?, filters?, onClearFilters? })`: the By property view, self-contained (its own data, states, Edit and Delete) so it can move to another page. The "Design 1 | Design 2" switch, then a panel (`bg-surface-2`, border) per property: the chosen design with the property's card and units, then a panel "No current unit". Links pass `from: "tenants"`. No sort or paging.

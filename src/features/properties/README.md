@@ -3,7 +3,7 @@
 Properties: the list page (Cards / Table), the detail page, the add / edit modal and manager assignment. Properties ignore the sidebar property scope on purpose (only Units, Leases and Rent Roll use it).
 
 ## keys.ts
-- `propertyKeys`: `all`, `list`, `valueSummary`, `buildingTypes` (outside the `all` prefix: it never changes), `detail(id)`, `managers(id)` (managers sit under the detail key).
+- `propertyKeys`: `all`, `list`, `buildingTypes` (outside the `all` prefix: it never changes), `detail(id)`, `managers(id)` (managers sit under the detail key).
 - `managerKeys`: `all` (GET /managers, and the prefix of every manager query), `access(userId)` (GET /managers/:userId/access, used by Settings).
 
 ## hooks.ts
@@ -11,8 +11,8 @@ Properties: the list page (Cards / Table), the detail page, the add / edit modal
 - `useProperty(id)`: GET /properties/:id (404 = missing or not visible).
 - `usePropertyManagers(id)`: GET /properties/:id/managers, with emails (only the Managers card uses it).
 - `useManagers()`: GET /managers, only runs for OWNER.
-- `usePropertyValueSummary()`: GET /properties/value-summary, only runs for OWNER. `useBuildingTypes()`: GET /properties/building-types, cached for the session.
-- `useCreateProperty()`, `useUpdateProperty()`, `useDeleteProperty()`: POST / PATCH / DELETE; refresh the list, the value summary, the detail and manager counts. Unit and lease saves refresh the properties too (`occupiedUnitCount`).
+- `useBuildingTypes()`: GET /properties/building-types, cached for the session.
+- `useCreateProperty()`, `useUpdateProperty()`, `useDeleteProperty()`: POST / PATCH / DELETE; refresh the list, the detail and manager counts. Unit and lease saves refresh the properties too (`occupiedUnitCount`).
 - `useAssignManager(propertyId)`, `useRemoveManager(propertyId)`: POST / DELETE managers; refresh that property (detail and its managers), the property list (managers are embedded) and the manager list.
 - `usePropertyPhoto()`: `{ id, form }`: PUT /properties/:id/photo (multipart `photoForm`), or DELETE with `form: null`. Puts the returned property (new `photoUrl` or null) in the detail cache and refreshes the list.
 
@@ -21,20 +21,24 @@ Numbers the frontend computes (money in integer cents). The API gives only `unit
 - `countUnits`, `unitCountsByProperty`, `emptyCounts`, `UnitCounts`: units per status.
 - `occupancy(counts)`: OCCUPIED / all, 1 decimal; null with 0 units.
 - `unitStatusNote`, `typeBreakdown`: KPI notes ("75 occupied, 4 vacant", "3 residential, 1 mixed use").
-- `activeRentCentsByProperty(leases)`: rent of ACTIVE leases per property.
+- `activeRentCentsByProperty(leases)`: monthly rent per property (`startedRentCents`), for the cards, the table and the property page.
 - `buildPropertyRows(properties, units, leases)`: a `PropertyRow` per property (Properties page, tenants By property).
 - `sumCents`, `formatAddress`, `propertyStatus` (the badge on cards and in the table: "1 vacant", "1 under maintenance", "1 reserved", "Fully occupied" only when every unit is occupied). Tests: `stats.test.ts`.
 - `buildUnitRows`, `UnitRow`, `needsAttention`, `primaryTenantName`: units of one property with their active / draft lease (sorted with `compareNatural`).
 
 ## PropertiesPage.tsx
-- `PropertiesPage`: /properties. KPIs: the Owner gets `ValueSummaryCards` and Occupancy; a manager gets Total properties, Total units and Occupancy. GET /units only for counts by status, GET /leases (ACTIVE) for rent. Toolbar: search, Type, Manager (OWNER), then at the right a compact "Sort: ..." select in Cards view and the Cards / Table `ViewToggle` (`useListView("properties", "cards")`). Sorting, search, filters and paging run in the browser and live in the URL (`useClientTable` `inUrl`): `?q=&type=&manager=&sort=value-desc&page=`; newest first without a sort (`propertySorts`). When the toolbar is full (Cards view at 1280) the sort and the toggle move to a second row together. The photo area of the cards shows only when at least one property has a photo. Edit property from a card or row opens `PropertyFormModal` here. Add property uses `useAddPropertyFlow`. With no properties: only the header and `NoProperties`. Phones: always the list cards, search plus a "Filters" sheet with Type, Manager (OWNER) and Sort by.
+- `PropertiesPage`: /properties. KPIs: the Owner gets `PortfolioCards`; a manager gets Total properties, Total units and Occupancy. GET /units only for counts by status, GET /leases (ACTIVE) for rent. Toolbar: search, Type, Manager (OWNER), then at the right a compact "Sort: ..." select in Cards view and the Cards / Table `ViewToggle` (`useListView("properties", "cards")`). Sorting, search, filters and paging run in the browser and live in the URL (`useClientTable` `inUrl`): `?q=&type=&manager=&sort=value-desc&page=`; newest first without a sort (`propertySorts`). When the toolbar is full (Cards view at 1280) the sort and the toggle move to a second row together. The photo area of the cards shows only when at least one property has a photo. Edit property from a card or row opens `PropertyFormModal` here. Add property uses `useAddPropertyFlow`. With no properties: only the header and `NoProperties`. Phones: always the list cards, search plus a "Filters" sheet with Type, Manager (OWNER) and Sort by.
 
 ## propertySorts.ts
 - `propertySorts(showMoney)`: `sorts` for `useClientTable` and `options` for `SortSelect`, with the same keys: name, purchaseDate (Closing date), value (Current value), gain, purchasePrice, squareFeet, yearBuilt, units, occupancy. value, gain and purchasePrice are Owner only: for a manager they don't exist, so one in the URL is ignored.
 - Tests: `propertySorts.test.ts`.
 
-## ValueSummary.tsx
-- `ValueSummaryCards`: Owner only, the KPI cards Total purchase price, Total current value ("3 of 7 properties have values (4 without)") and Total gain. Loads and fails on its own; filters don't change it.
+## portfolio.ts
+- `startedRentCents(lease)`: one lease's month of rent, 0 unless it is ACTIVE and has started: the one rule for every "Monthly rent" total. `totalStartedRentCents(leases)`: its sum (also the Leases page card).
+- `portfolioTotals(properties, leases)`: the Owner's totals over every property, in cents: purchase price (null when no property has one), monthly and yearly rent of ACTIVE leases that have started (other frequencies as a month's worth, `monthlyRentCents`), gross yield (yearly rent ÷ price, only properties with a price above $0) and the counts for the captions. Tests (with occupancy): `portfolio.test.ts`.
+
+## PortfolioCards.tsx
+- `PortfolioCards({ properties, units, leases, ready, kpi })`: Owner only, the KPI cards Total purchase price, Occupancy, Monthly rent and Gross yield (with an info hint). Filters don't change them.
 
 ## gainInfo.ts, Gain.tsx
 - `gainInfo(change, percent)`: direction, text without a minus sign and the spoken text ("Up ..." / "Down ..."); "No change" for $0, null when unknown.

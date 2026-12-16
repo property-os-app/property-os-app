@@ -3,6 +3,7 @@ import type { Tone } from "@/components/atoms";
 import { toCents } from "@/lib/format";
 import { propertyTypeLabels, unitStatusLabels } from "@/lib/labels";
 import { compareNatural } from "@/lib/sort";
+import { startedRentCents } from "@/features/properties/portfolio";
 import type { PropertyRow } from "@/features/properties/PropertyCard";
 import type { Lease } from "@/types/lease";
 import type { Property } from "@/types/property";
@@ -52,13 +53,12 @@ export function typeBreakdown(properties: Property[]): string {
   return parts.length > 0 ? parts.join(", ") : "No properties yet";
 }
 
-/** Monthly rent per property in cents: the sum of rent of ACTIVE leases (lease.unit.property.id). */
-export function activeRentCentsByProperty(leases: Lease[]): Map<string, number> {
+/** Monthly rent per property in cents, by the summary card's rule (`startedRentCents`: ACTIVE leases that have started). */
+export function activeRentCentsByProperty(leases: Lease[], today?: string): Map<string, number> {
   const out = new Map<string, number>();
   for (const l of leases) {
-    if (l.status !== "ACTIVE") continue;
     const id = l.unit.property.id;
-    out.set(id, (out.get(id) ?? 0) + toCents(l.rent));
+    out.set(id, (out.get(id) ?? 0) + startedRentCents(l, today));
   }
   return out;
 }

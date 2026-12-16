@@ -109,15 +109,3 @@ export interface BuildingType {
   key: string;
   label: string;
 }
-
-/** GET /properties/value-summary (Owner only). The totals only count properties with both a purchase price and a current value. */
-export interface PropertyValueSummary {
-  propertyCount: number;
-  withValueCount: number;
-  withoutValueCount: number;
-  totalPurchasePrice: string;
-  totalCurrentValue: string;
-  totalValueChange: string;
-  /** 1 decimal; null when totalPurchasePrice is "0.00". */
-  valueChangePercent: string | null;
-}

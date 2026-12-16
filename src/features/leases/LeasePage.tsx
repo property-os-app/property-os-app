@@ -451,11 +451,10 @@ function LeaseDetail({ lease }: { lease: Lease }) {
           </div>
           )}
         </div>
-        <div className="px-6">
+        <div className="px-6 pb-6">
           <Tabs<Tab>
             value={tab}
             onChange={changeTab}
-            className="border-b-0"
             tabs={[
               ...(old ? [] : [{ value: "ledger" as const, label: "Ledger", count: ledger.data?.entries.length }]),
               { value: "details", label: "Details" },

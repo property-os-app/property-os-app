@@ -13,7 +13,7 @@ TypeScript types for API responses. Each one is copied from ../property-os-api/d
 - `Property`: every Property endpoint (`purchasePrice`, `currentValue`, `currentValueAsOf`, `annualPropertyTax` and the computed `valueChange`, `valueChangePercent`, `valuePerSqft` are Owner only: null for a manager; `purchaseDate` is the closing date; every detail field may be null; `unitCount`, `occupiedUnitCount`, `managers`, `photoUrl` signed cover photo link or null: use it straight in `<img src>`, it changes hourly, never save it).
 - `PropertyManagerRef`: `{ id, name }`, one embedded manager (no email).
 - `PropertyCreateBody`: POST /properties body. `PropertyUpdateBody`: PATCH body (any subset; null clears `description`, a detail or a money field). Both are built from `PropertyDetailFields` and `PropertyMoneyFields` (Owner only: a manager must leave the keys out).
-- `BuildingType`: one GET /properties/building-types item. `PropertyValueSummary`: GET /properties/value-summary.
+- `BuildingType`: one GET /properties/building-types item.
 
 ## manager.ts
 - `ManagerSummary`: `{ id, email, name }` (property managers list, assign / unassign answers).

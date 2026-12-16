@@ -3,6 +3,7 @@ export * from "./FormField";
 export * from "./SearchInput";
 export * from "./SegmentedControl";
 export * from "./Cards";
+export * from "./InfoHint";
 export * from "./ListCard";
 export * from "./Feedback";
 export * from "./Stepper";

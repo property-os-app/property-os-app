@@ -228,38 +228,39 @@ function PropertyDetail({ property }: { property: Property }) {
           </PropertyImage>
         )}
         <div className="flex flex-col gap-5 p-6">
-          {/* Phones: the buttons take their own line and fill it (44px). */}
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex flex-wrap items-center gap-1.5">
+          {/* Phones: the ⋮ stays up next to the tags; the buttons take their own line and fill it (44px). */}
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-3">
+            <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5">
               <PropertyTags property={property} />
               {photo.uploading && !property.photoUrl && (
                 <Small role="status">Uploading photo...</Small>
               )}
             </div>
-            <div className="flex items-center gap-2 max-md:w-full">
-              {canEdit && (
-                <Button className="max-md:h-11 max-md:flex-1" icon={<Pencil size={16} strokeWidth={1.5} />} onClick={() => setEditing("basics")}>
-                  Edit property
-                </Button>
-              )}
-              {canAddUnit && (
-                <Button variant="primary" className="max-md:h-11 max-md:flex-1" icon={<Plus size={16} strokeWidth={1.5} />} onClick={() => setAddingUnit(true)}>
-                  Add unit
-                </Button>
-              )}
-              {menu.length > 0 && <KebabMenu label="Property actions" items={menu} />}
-            </div>
+            {(canEdit || canAddUnit) && (
+              <div className="flex flex-wrap items-center gap-2 max-md:order-2 max-md:w-full">
+                {canEdit && (
+                  <Button className="max-md:h-11 max-md:flex-1" icon={<Pencil size={16} strokeWidth={1.5} />} onClick={() => setEditing("basics")}>
+                    Edit property
+                  </Button>
+                )}
+                {canAddUnit && (
+                  <Button variant="primary" className="max-md:h-11 max-md:flex-1" icon={<Plus size={16} strokeWidth={1.5} />} onClick={() => setAddingUnit(true)}>
+                    Add unit
+                  </Button>
+                )}
+              </div>
+            )}
+            {menu.length > 0 && <KebabMenu label="Property actions" items={menu} className="max-md:order-1" />}
           </div>
           <div className="flex gap-x-8 gap-y-5 max-md:flex-col md:items-end md:justify-between">
             <Headline property={property} />
             <HomeStats property={property} />
           </div>
         </div>
-        <div className="px-6">
+        <div className="px-6 pb-6">
           <Tabs<Tab>
             value={tab}
             onChange={setTab}
-            className="border-b-0"
             tabs={[
               { value: "overview", label: "Overview" },
               { value: "units", label: "Units", count: units.data?.length },

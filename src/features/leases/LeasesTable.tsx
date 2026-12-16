@@ -19,6 +19,8 @@ type Props = Pick<DataTableProps<Lease>, "rows" | "state" | "sort" | "onSortChan
   onOpen: (lease: Lease) => void;
   /** Desktop Cards view: the phone cards in a grid. Phones always get cards. */
   cards?: boolean;
+  /** Archive: muted tenant, unit and dates, and no red strip. Money and badges keep their colours. */
+  quiet?: boolean;
   /** Omit the next four to hide those items (role can't edit leases). */
   onEdit?: (lease: Lease) => void;
   onActivate?: (lease: Lease) => void;
@@ -54,7 +56,7 @@ const fromLeases: LeasePageState = { from: "leases" };
  * The Leases list: a table from md up (or cards in a grid with `cards`), cards on phones (same rows, states and pagination).
  * Row / card opens the lease page; the kebab has Open, Edit, Activate, End lease (Cancel lease before its start), Delete draft.
  */
-export function LeasesTable({ cards, onOpen, onEdit, onActivate, onEnd, onDelete, ...props }: Props) {
+export function LeasesTable({ cards, quiet, onOpen, onEdit, onActivate, onEnd, onDelete, ...props }: Props) {
   const isMobile = useIsMobile();
   const menu = useMemo(
     () => (l: Lease) => {
@@ -83,7 +85,7 @@ export function LeasesTable({ cards, onOpen, onEdit, onActivate, onEnd, onDelete
           return (
             <span className="flex min-w-0 items-center gap-2">
               <Avatar name={primary.fullName} size={24} />
-              <span className="truncate font-semibold">{primary.fullName}</span>
+              <span className={cn("truncate font-semibold", quiet && "text-text-secondary")}>{primary.fullName}</span>
               {others > 0 && <Caption>+{others}</Caption>}
             </span>
           );
@@ -94,7 +96,7 @@ export function LeasesTable({ cards, onOpen, onEdit, onActivate, onEnd, onDelete
         header: "Unit",
         cell: (l) => (
           <div className="min-w-0">
-            <div>{unitLabel(l.unit.unitNumber)}</div>
+            <div className={cn(quiet && "text-text-secondary")}>{unitLabel(l.unit.unitNumber)}</div>
             <Caption className="block truncate">{l.unit.property.name}</Caption>
           </div>
         ),
@@ -137,7 +139,7 @@ export function LeasesTable({ cards, onOpen, onEdit, onActivate, onEnd, onDelete
         header: "Expires",
         sortable: true,
         cell: (l) => (
-          <div>
+          <div className={cn(quiet && "text-text-secondary")}>
             <ExpiresText lease={l} />
             {termCaption(l) && <Caption className="block">{termCaption(l)}</Caption>}
           </div>
@@ -158,7 +160,7 @@ export function LeasesTable({ cards, onOpen, onEdit, onActivate, onEnd, onDelete
         cell: menu,
       },
     ],
-    [menu],
+    [menu, quiet],
   );
 
   if (isMobile || cards) {
@@ -182,7 +184,7 @@ export function LeasesTable({ cards, onOpen, onEdit, onActivate, onEnd, onDelete
               openLabel={`Open lease ${l.leaseNumber}${name ? `, ${name}` : ""}`}
               renderLink={(href, p) => <Link to={href} state={fromLeases} {...p} />}
               leading={<Avatar name={primaryTenant(l)?.fullName ?? "-"} size={32} />}
-              title={name ?? <span className="text-text-muted">No tenant yet</span>}
+              title={name ? quiet ? <span className="text-text-secondary">{name}</span> : name : <span className="text-text-muted">No tenant yet</span>}
               subtitle={`${unitLabel(l.unit.unitNumber)} · ${l.unit.property.name}`}
               badge={
                 <>
@@ -191,11 +193,11 @@ export function LeasesTable({ cards, onOpen, onEdit, onActivate, onEnd, onDelete
                 </>
               }
               amount={{ label: "Balance", value: <BalanceText value={l.balance} overdue={overdue} />, caption: notDueCaption(l) ?? undefined }}
-              strip={overdue}
+              strip={overdue && !quiet}
               facts={[
                 { label: "Rent", value: l.rent === null ? <Dash /> : <Num>{formatCurrency(l.rent)}</Num> },
                 // The label says "Cancelled", so the date fits the narrow column.
-                l.cancelledOn ? { label: "Cancelled", value: formatDate(l.cancelledOn) } : { label: "Expires", value: <ExpiresText lease={l} /> },
+                l.cancelledOn ? { label: "Cancelled", value: formatDate(l.cancelledOn) } : { label: "Expires", value: <span className={cn(quiet && "text-text-secondary")}><ExpiresText lease={l} /></span> },
                 { label: "E-sign", value: <StatusBadge domain="esign" status={l.signatureStatus} /> },
               ]}
               actions={menu(l)}
@@ -206,6 +208,6 @@ export function LeasesTable({ cards, onOpen, onEdit, onActivate, onEnd, onDelete
     );
   }
 
-  // Same strip as the cards: behind on rent only.
-  return <DataTable {...props} columns={columns} rowKey={(l) => l.id} onRowClick={onOpen} rowStrip={(l) => dueState(l).kind === "overdue"} caption="Leases" />;
+  // Same strip as the cards: behind on rent only, never in Archive.
+  return <DataTable {...props} columns={columns} rowKey={(l) => l.id} onRowClick={onOpen} rowStrip={quiet ? undefined : (l) => dueState(l).kind === "overdue"} caption="Leases" />;
 }

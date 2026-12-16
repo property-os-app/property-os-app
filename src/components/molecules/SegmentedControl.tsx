@@ -14,11 +14,13 @@ export interface SegmentedControlProps<V extends string> {
   onChange: (value: V) => void;
   segments: Segment<V>[];
   "aria-label": string;
+  /** The selected segment in green (tint, border, bold), like `Tabs`: for a page's main view switch. */
+  accent?: boolean;
   className?: string;
 }
 
 /** Status filtering (Paid, Partial, Late...) and view switching. Shows a count per segment. Scrolls sideways inside itself when too wide. */
-export function SegmentedControl<V extends string>({ value, onChange, segments, className, ...props }: SegmentedControlProps<V>) {
+export function SegmentedControl<V extends string>({ value, onChange, segments, accent, className, ...props }: SegmentedControlProps<V>) {
   return (
     <div role="group" aria-label={props["aria-label"]} className={cn("inline-flex max-w-full gap-0.5 overflow-x-auto rounded-control border border-border-subtle bg-surface-2 p-1", className)}>
       {segments.map((s) => {
@@ -31,7 +33,10 @@ export function SegmentedControl<V extends string>({ value, onChange, segments, 
             onClick={() => onChange(s.value)}
             className={cn(
               "inline-flex h-8 shrink-0 items-center gap-2 whitespace-nowrap rounded-badge px-3 text-small font-semibold transition-colors duration-fast focus-visible:focus-ring",
-              on ? "bg-surface-3 text-text-primary" : "text-text-secondary hover:text-text-primary",
+              accent && "border",
+              !on && "text-text-secondary hover:text-text-primary",
+              !on && accent && "border-transparent",
+              on && (accent ? "border-success bg-success-soft font-bold text-text-primary" : "bg-surface-3 text-text-primary"),
             )}
           >
             {s.icon}
@@ -58,14 +63,26 @@ export interface TabsProps<V extends string> {
   className?: string;
 }
 
-/** Underline tabs for drawers, property pages and settings. Scrolls sideways inside itself when too wide (the base line is an inset shadow, so scrolling never clips the active underline). */
+/**
+ * Tabs that look like buttons (40px, border, light fill; the selected one has the green tint, a green border and bold text).
+ * They wrap to a second line when too wide. Left / Right (or Up / Down), Home and End move the selection; Tab reaches the selected tab only.
+ */
 export function Tabs<V extends string>({ value, onChange, tabs, className }: TabsProps<V>) {
+  const onKeyDown = (e: React.KeyboardEvent<HTMLButtonElement>, index: number) => {
+    if (e.ctrlKey || e.altKey || e.metaKey || e.shiftKey) return;
+    let next: number;
+    if (e.key === "ArrowRight" || e.key === "ArrowDown") next = (index + 1) % tabs.length;
+    else if (e.key === "ArrowLeft" || e.key === "ArrowUp") next = (index - 1 + tabs.length) % tabs.length;
+    else if (e.key === "Home") next = 0;
+    else if (e.key === "End") next = tabs.length - 1;
+    else return;
+    e.preventDefault();
+    e.currentTarget.parentElement?.querySelectorAll<HTMLElement>('[role="tab"]')[next]?.focus();
+    if (tabs[next].value !== value) onChange(tabs[next].value);
+  };
   return (
-    <div
-      role="tablist"
-      className={cn("flex max-w-full gap-6 overflow-x-auto [scrollbar-width:none] shadow-[inset_0_-1px_0_var(--color-border-subtle)]", className)}
-    >
-      {tabs.map((t) => {
+    <div role="tablist" className={cn("flex max-w-full flex-wrap gap-2", className)}>
+      {tabs.map((t, i) => {
         const on = t.value === value;
         return (
           <button
@@ -73,10 +90,14 @@ export function Tabs<V extends string>({ value, onChange, tabs, className }: Tab
             role="tab"
             type="button"
             aria-selected={on}
+            tabIndex={on ? 0 : -1}
             onClick={() => onChange(t.value)}
+            onKeyDown={(e) => onKeyDown(e, i)}
             className={cn(
-              "inline-flex shrink-0 items-center gap-2 border-b-2 py-3 text-body font-semibold whitespace-nowrap transition-colors duration-fast focus-visible:focus-ring focus-visible:outline-offset-[-2px]",
-              on ? "border-success text-text-primary" : "border-transparent text-text-secondary hover:text-text-primary",
+              "inline-flex h-10 cursor-pointer items-center gap-2 whitespace-nowrap rounded-control border px-4 text-body transition-colors duration-fast focus-visible:focus-ring",
+              on
+                ? "border-success bg-success-soft font-bold text-text-primary"
+                : "border-border-strong bg-surface-2 font-semibold text-text-secondary hover:bg-surface-3 hover:text-text-primary",
             )}
           >
             {t.label}

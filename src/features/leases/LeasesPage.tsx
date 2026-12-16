@@ -1,14 +1,17 @@
 import { useMemo, useState, type ReactNode } from "react";
 import { Navigate, useNavigate, useSearchParams } from "react-router";
 import { History, Plus } from "lucide-react";
-import { Badge, Button, Checkbox, Dash, Select, Skeleton } from "@/components/atoms";
-import { FormField, KpiCard, SearchInput, SegmentedControl } from "@/components/molecules";
+import { Badge, Button, Checkbox, Count, Dash, H2, Select, Skeleton } from "@/components/atoms";
+import { FormField, KpiCard, SearchInput } from "@/components/molecules";
 import { KpiRow, PageHeader, Pagination, Toolbar } from "@/components/organisms";
 import { errorText } from "@/lib/api";
 import { centsToAmount, formatCurrency } from "@/lib/format";
-import { plural, signatureStatusLabels, unitLabel } from "@/lib/labels";
+import { plural } from "@/lib/labels";
+import { PAGE_KEY } from "@/lib/tableParams";
 import { useClientTable, type SortColumn } from "@/lib/useClientTable";
 import { useIsMobile } from "@/lib/useIsMobile";
+import { useSectionPage } from "@/lib/useSectionPage";
+import { useStoredView } from "@/lib/useStoredView";
 import { useAuth } from "@/features/auth/authContext";
 import { can } from "@/features/auth/permissions";
 import { useActivateAction, useLeases } from "@/features/leases/hooks";
@@ -19,45 +22,23 @@ import { LeasesTable } from "@/features/leases/LeasesTable";
 import { LeaseWizard } from "@/features/leases/LeaseWizard";
 import { OldLeaseModal } from "@/features/leases/OldLeaseModal";
 import { leaseEndDate } from "@/features/leases/leaseEnd";
-import { compareLeasesDefault, expiresWithin, isClosed, isPastEnd, pastEndNote, primaryTenant, startedThisMonth } from "@/features/leases/stats";
+import { leaseSearchText, leaseSection, matchFilters, matchStatus, statusFilters, type LeaseFilters, type LeaseSectionKey, type StatusFilter } from "@/features/leases/listSections";
+import { compareLeasesDefault, expiresWithin, isPastEnd, pastEndNote, primaryTenant, startedThisMonth } from "@/features/leases/stats";
 import { useAddPropertyFlow } from "@/features/properties/AddPropertyFlow";
 import { useProperties } from "@/features/properties/hooks";
-import { sumCents } from "@/features/properties/stats";
+import { totalStartedRentCents } from "@/features/properties/portfolio";
 import { useScope } from "@/features/scope/scopeContext";
-import { FilterGroup, MobileFilters, SortSelect, type SortOption } from "@/features/shared/MobileFilters";
+import { MobileFilters, SortSelect, type SortOption } from "@/features/shared/MobileFilters";
 import { useListView } from "@/features/shared/listView";
 import { ViewToggle } from "@/features/shared/ViewToggle";
 import { NoProperties } from "@/features/shared/NoProperties";
-import type { Lease, SignatureStatus } from "@/types/lease";
+import type { Lease } from "@/types/lease";
 
-type StatusFilter = "all" | "active" | "expiring" | "draft" | "ended";
-/** `old`: "show" (default) lists old (history-only) leases with their badge; "hide" asks GET /leases?historical=false. */
-type Filters = { status: StatusFilter; esign: "all" | SignatureStatus; old: "show" | "hide" };
-
-const initialFilters: Filters = { status: "all", esign: "all", old: "show" };
-const statusValues: StatusFilter[] = ["all", "active", "expiring", "draft", "ended"];
-const esignValues: Filters["esign"][] = ["all", "NOT_SENT", "PENDING", "SIGNED"];
-const oldValues: Filters["old"][] = ["show", "hide"];
-
-function matchStatus(l: Lease, status: StatusFilter): boolean {
-  switch (status) {
-    case "all":
-      return true;
-    case "active":
-      return l.status === "ACTIVE";
-    case "expiring":
-      return l.status === "ACTIVE" && l.endingSoon;
-    case "draft":
-      return l.status === "DRAFT";
-    case "ended":
-      return isClosed(l);
-  }
-}
-
-const matchFilters = (l: Lease, f: Filters) =>
-  matchStatus(l, f.status) && (f.esign === "all" || l.signatureStatus === f.esign) && (f.old === "show" || !l.isHistorical);
-
-const searchText = (l: Lease) => [l.leaseNumber, l.unit.unitNumber, `${unitLabel(l.unit.unitNumber)}`, ...l.tenants.map((t) => t.fullName)];
+const initialFilters: LeaseFilters = { status: "all" };
+const filterValues = { status: statusFilters.map((f) => f.value) };
+/** Each section's page in the URL: the current leases ?page=, Archive ?archivePage=. */
+const ARCHIVE_PAGE_KEY = "archivePage";
+const SECTION_PAGE_KEYS = [PAGE_KEY, ARCHIVE_PAGE_KEY];
 
 const sorts: Record<string, SortColumn<Lease>> = {
   tenant: { kind: "text", value: (l) => primaryTenant(l)?.fullName },
@@ -73,7 +54,7 @@ const sortOptions: SortOption[] = [
   { key: "balance", label: "Balance", kind: "money" },
 ];
 
-/** /leases: KPIs, toolbar (status segments, search, Property = sidebar scope, e-sign) and the leases table. Row click opens /leases/:id. */
+/** /leases: KPIs, one toolbar (search, status, Property = sidebar scope, view), then the current leases and, below, the Archive. Row click opens /leases/:id. */
 export function LeasesPage() {
   const [params] = useSearchParams();
   // Old links: /leases?lease=ID -> /leases/ID.
@@ -95,10 +76,13 @@ function LeasesList() {
   const { propertyId: scope, setPropertyId } = useScope();
 
   const properties = useProperties();
-  // "Show old leases" off (?old=hide): the API leaves them out (historical=false). Read from the URL, which the table writes.
-  const [params] = useSearchParams();
+  // One list for both sections.
+  const leases = useLeases({ propertyId: scope ?? undefined });
+  // "Show old leases" off: ?old=hide. The Archive's own switch, so "Clear filters" leaves it alone.
+  const [params, setParams] = useSearchParams();
   const hideOld = params.get("old") === "hide";
-  const leases = useLeases({ propertyId: scope ?? undefined, historical: hideOld ? false : undefined });
+  const [archiveView, setArchiveView] = useStoredView("propertyos.leases.archive", ["open", "closed"], "open");
+  const archiveOpen = archiveView === "open";
   const activate = useActivateAction();
 
   const [adding, setAdding] = useState(false);
@@ -109,16 +93,25 @@ function LeasesList() {
   const addProperty = useAddPropertyFlow();
 
   // Default order: ACTIVE by soonest end, then DRAFT newest first, then ENDED / TERMINATED latest real end first.
-  const rows = useMemo(() => (leases.data ? [...leases.data].sort(compareLeasesDefault) : undefined), [leases.data]);
-  const table = useClientTable<Lease, Filters>({
+  const rows = useMemo(() => leases.data?.filter((l) => !hideOld || !l.isHistorical).sort(compareLeasesDefault), [leases.data, hideOld]);
+  const table = useClientTable<Lease, LeaseFilters>({
     rows,
-    searchText,
+    searchText: leaseSearchText,
     initialFilters,
     matchFilters,
     sorts,
     inUrl: true,
-    filterValues: { status: statusValues, esign: esignValues, old: oldValues },
+    filterValues,
+    sectionPageKeys: SECTION_PAGE_KEYS,
   });
+  const sections = useMemo(
+    () => ({
+      current: table.filteredRows.filter((l) => leaseSection(l) === "current"),
+      archive: table.filteredRows.filter((l) => leaseSection(l) === "archive"),
+    }),
+    [table.filteredRows],
+  );
+  const pages = { current: useSectionPage(sections.current, PAGE_KEY), archive: useSectionPage(sections.archive, ARCHIVE_PAGE_KEY) };
 
   const all = useMemo(() => leases.data ?? [], [leases.data]);
   const kpis = useMemo(() => {
@@ -129,23 +122,11 @@ function LeasesList() {
       expiring60: active.filter((l) => expiresWithin(l, 60)).length,
       endingSoon: active.filter((l) => l.endingSoon).length,
       pastEnd: active.filter((l) => isPastEnd(l)),
-      rentCents: sumCents(active.map((l) => l.rent)),
+      rentCents: totalStartedRentCents(all),
     };
   }, [all]);
-  const counts = useMemo(
-    () => ({
-      all: all.length,
-      active: all.filter((l) => matchStatus(l, "active")).length,
-      expiring: all.filter((l) => matchStatus(l, "expiring")).length,
-      draft: all.filter((l) => matchStatus(l, "draft")).length,
-      ended: all.filter((l) => matchStatus(l, "ended")).length,
-    }),
-    [all],
-  );
-
   const ready = leases.isSuccess;
   const kpi = (value: ReactNode) => (ready ? value : leases.isError ? <Dash /> : <Skeleton className="h-10 w-24" />);
-  const state: "loading" | "error" | "empty" | "ideal" = leases.isError ? "error" : leases.isPending ? "loading" : table.total === 0 ? "empty" : "ideal";
 
   const addButton = (variant: "primary" | "secondary") =>
     canCreate ? (
@@ -154,18 +135,11 @@ function LeasesList() {
       </Button>
     ) : undefined;
 
-  const empty =
-    all.length === 0
-      ? {
-          title: "No leases yet",
-          description: scope ? "This property has no leases yet." : "Add a lease to a unit to start tracking it.",
-          action: addButton("secondary"),
-        }
-      : {
-          title: "No leases match your filters",
-          description: "Try another search, status or e-sign status.",
-          action: <Button onClick={table.clearFilters}>Clear filters</Button>,
-        };
+  const empty = {
+    title: "No leases yet",
+    description: scope ? "This property has no leases yet." : "Add a lease to a unit to start tracking it.",
+    action: addButton("secondary"),
+  };
   const error = { title: "Couldn't load leases", description: leases.isError ? errorText(leases.error) : undefined, onRetry: () => void leases.refetch() };
 
   const onActivate = async (l: Lease) => {
@@ -174,22 +148,16 @@ function LeasesList() {
     if (failure) void navigate(`/leases/${encodeURIComponent(l.id)}`, { state: { from: "leases", activateError: failure } satisfies LeasePageState });
   };
 
-  const statusControl = (
-    <SegmentedControl<StatusFilter>
-      aria-label="Lease status"
-      value={table.filters.status}
-      onChange={(v) => table.setFilter("status", v)}
-      className={isMobile ? "flex-wrap" : undefined}
-      segments={[
-        { value: "all", label: "All", count: counts.all },
-        { value: "active", label: "Active", count: counts.active },
-        { value: "expiring", label: "Expiring", count: counts.expiring },
-        { value: "draft", label: "Draft", count: counts.draft },
-        { value: "ended", label: "Ended", count: counts.ended },
-      ]}
-    />
+  const statusSelect = (id?: string) => (
+    <Select id={id} aria-label={id ? undefined : "Lease status"} value={table.filters.status} onChange={(e) => table.setFilter("status", e.target.value as StatusFilter)}>
+      {statusFilters.map((f) => (
+        <option key={f.value} value={f.value}>
+          {f.value === "all" || !rows ? f.label : `${f.label} (${rows.filter((l) => matchStatus(l, f.value)).length})`}
+        </option>
+      ))}
+    </Select>
   );
-  const search = <SearchInput containerClassName={isMobile ? undefined : "min-w-[200px]"} placeholder="Search tenant, unit or lease number" value={table.search} onChange={(e) => table.setSearch(e.target.value)} />;
+  const search = <SearchInput containerClassName={isMobile ? undefined : "min-w-72"} placeholder="Search tenant, unit or lease number" value={table.search} onChange={(e) => table.setSearch(e.target.value)} />;
   const propertySelect = (id?: string) => (
     <Select id={id} aria-label={id ? undefined : "Property"} value={scope ?? "all"} onChange={(e) => setPropertyId(e.target.value === "all" ? null : e.target.value)}>
       <option value="all">All properties</option>
@@ -200,26 +168,57 @@ function LeasesList() {
       ))}
     </Select>
   );
-  const esignSelect = (id?: string) => (
-    <Select id={id} aria-label={id ? undefined : "E-sign status"} value={table.filters.esign} onChange={(e) => table.setFilter("esign", e.target.value as Filters["esign"])}>
-      <option value="all">All e-sign statuses</option>
-      {(Object.keys(signatureStatusLabels) as SignatureStatus[]).map((s) => (
-        <option key={s} value={s}>
-          {signatureStatusLabels[s]}
-        </option>
-      ))}
-    </Select>
-  );
-
-  const oldToggle = (id: string) => (
+  const oldToggle = (
     <Checkbox
-      id={id}
+      id="leases-old"
       label="Show old leases"
       className="whitespace-nowrap text-small"
-      checked={table.filters.old === "show"}
-      onChange={(e) => table.setFilter("old", e.target.checked ? "show" : "hide")}
+      checked={!hideOld}
+      onChange={(e) => {
+        const show = e.target.checked;
+        setParams(
+          (prev) => {
+            const out = new URLSearchParams(prev);
+            if (show) out.delete("old");
+            else out.set("old", "hide");
+            out.delete(ARCHIVE_PAGE_KEY);
+            return out;
+          },
+          { replace: true, preventScrollReset: true },
+        );
+      }}
     />
   );
+
+  const tableProps = {
+    cards,
+    sort: table.sort,
+    onSortChange: table.setSort,
+    onOpen: (l: Lease) => void navigate(`/leases/${encodeURIComponent(l.id)}`, { state: { from: "leases" } satisfies LeasePageState }),
+    onEdit: canEdit ? setEditLease : undefined,
+    onActivate: canEdit ? (l: Lease) => void onActivate(l) : undefined,
+    onEnd: canEdit ? setEndLease : undefined,
+    onDelete: canEdit ? setDeleteLease : undefined,
+  };
+  /** One section's list, or a muted line when nothing is left in it. */
+  const sectionList = (key: LeaseSectionKey) => {
+    const p = pages[key];
+    if (p.total === 0) {
+      const text = key === "archive" ? (table.isFiltered || hideOld ? "No archived leases match" : "No archived leases") : table.isFiltered ? "No leases match" : "No current leases";
+      return <p className="m-0 text-body text-text-secondary">{text}</p>;
+    }
+    return (
+      <div id={p.listId} className="scroll-mt-24">
+        <LeasesTable
+          {...tableProps}
+          quiet={key === "archive"}
+          rows={p.pageRows}
+          state="ideal"
+          footer={p.showPagination ? <Pagination page={p.page} pageCount={p.pageCount} onPageChange={p.setPage} summary={p.summary} /> : undefined}
+        />
+      </div>
+    );
+  };
 
   if (properties.data?.length === 0) {
     return (
@@ -278,53 +277,63 @@ function LeasesList() {
             resultCount={ready ? table.total : undefined}
             onClear={table.resetFilters}
           >
-            <FilterGroup label="Status">{statusControl}</FilterGroup>
+            <FormField label="Status" htmlFor="leases-status">
+              {statusSelect("leases-status")}
+            </FormField>
             <FormField label="Property (all pages)" htmlFor="leases-property">
               {propertySelect("leases-property")}
             </FormField>
-            <FormField label="E-signature" htmlFor="leases-esign">
-              {esignSelect("leases-esign")}
-            </FormField>
-            <FilterGroup label="Old leases">{oldToggle("leases-old")}</FilterGroup>
             <SortSelect id="leases-sort" sort={table.sort} onSortChange={table.setSort} options={sortOptions} />
           </MobileFilters>
         </Toolbar>
       ) : (
         <Toolbar>
-          {statusControl}
           {search}
+          <div className="w-44">{statusSelect()}</div>
           <div className="w-52">{propertySelect()}</div>
-          <div className="w-44">{esignSelect()}</div>
-          {/* One group, so on a narrow row the checkbox and the view toggle wrap together to the right. */}
-          <div className="ml-auto flex items-center gap-3">
-            {oldToggle("leases-old-desktop")}
-            {cards && <SortSelect compact id="leases-sort-desktop" sort={table.sort} onSortChange={table.setSort} options={sortOptions} />}
+          <div className="ml-auto">
             <ViewToggle value={view} onChange={setView} />
           </div>
         </Toolbar>
       )}
 
-      <div id={table.listId} className="scroll-mt-24">
-        <LeasesTable
-          cards={cards}
-          rows={table.pageRows}
-          state={state}
-          sort={table.sort}
-          onSortChange={table.setSort}
-          empty={empty}
-          error={error}
-          footer={
-            table.showPagination ? (
-              <Pagination page={table.page} pageCount={table.pageCount} onPageChange={table.setPage} summary={table.summary} />
-            ) : undefined
-          }
-          onOpen={(l) => void navigate(`/leases/${encodeURIComponent(l.id)}`, { state: { from: "leases" } satisfies LeasePageState })}
-          onEdit={canEdit ? setEditLease : undefined}
-          onActivate={canEdit ? (l) => void onActivate(l) : undefined}
-          onEnd={canEdit ? setEndLease : undefined}
-          onDelete={canEdit ? setDeleteLease : undefined}
-        />
-      </div>
+      {!ready || all.length === 0 ? (
+        <LeasesTable {...tableProps} rows={[]} state={leases.isError ? "error" : ready ? "empty" : "loading"} empty={empty} error={error} />
+      ) : (
+        <>
+          <section aria-label="Leases" className="flex flex-col gap-4">
+            {/* Cards have no column headers to sort by. Not in the toolbar: it must stay on one row at 1280. */}
+            {cards && (
+              <div className="self-end">
+                <SortSelect compact id="leases-sort-desktop" sort={table.sort} onSortChange={table.setSort} options={sortOptions} />
+              </div>
+            )}
+            {sectionList("current")}
+            {table.total === 0 && table.isFiltered && (
+              <Button className="self-start" onClick={table.clearFilters}>
+                Clear filters
+              </Button>
+            )}
+          </section>
+
+          <section aria-labelledby="leases-archive" className="mt-4 flex flex-col gap-4 border-t-2 border-border-strong pt-8">
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+              <div className="flex items-center gap-2">
+                <H2 id="leases-archive">Archive</H2>
+                <Count>{sections.archive.length}</Count>
+              </div>
+              <Button size="sm" aria-expanded={archiveOpen} aria-controls="leases-archive-list" onClick={() => setArchiveView(archiveOpen ? "closed" : "open")}>
+                {archiveOpen ? "Hide" : "Show"}
+                <span className="sr-only">archive</span>
+              </Button>
+              {archiveOpen && <div className="ml-auto">{oldToggle}</div>}
+            </div>
+            <div id="leases-archive-list" hidden={!archiveOpen}>
+              {archiveOpen && sectionList("archive")}
+            </div>
+          </section>
+        </>
+      )}
 
       {adding && <LeaseWizard onClose={() => setAdding(false)} />}
       {addingOld && <OldLeaseModal presetPropertyId={scope ?? undefined} onClose={() => setAddingOld(false)} />}

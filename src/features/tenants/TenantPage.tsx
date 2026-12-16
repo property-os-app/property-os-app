@@ -190,11 +190,10 @@ function TenantDetailView({ tenant }: { tenant: TenantDetail }) {
             </div>
           )}
         </div>
-        <div className="px-6">
+        <div className="px-6 pb-6">
           <Tabs<Tab>
             value={tab}
             onChange={setTab}
-            className="border-b-0"
             tabs={[
               { value: "overview", label: "Overview" },
               { value: "leases", label: "Leases", count: leases.data?.length },

@@ -29,9 +29,20 @@ export interface ClientTableOptions<Row, F extends Record<string, string>> {
   pageSize?: number;
   /** Keep search, filters, sort and page in the URL query (list pages). Off: kept in memory (a table inside a page). */
   inUrl?: boolean;
+  /** Page keys of sections that page on their own (`useSectionPage`): dropped when the search or a filter changes. */
+  sectionPageKeys?: readonly string[];
 }
 
 const SEARCH_DEBOUNCE_MS = 300;
+
+/** Scrolls the top of element `id` back into view (below its scroll margin) when it is off screen: after a page change. */
+export function scrollToList(id: string) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  const top = el.getBoundingClientRect().top;
+  const margin = parseFloat(getComputedStyle(el).scrollMarginTop) || 0;
+  if (top < margin || top > window.innerHeight) el.scrollIntoView({ block: "start" });
+}
 
 /** Returns the same object while `key` is unchanged (parsed URL values are new objects on every render). */
 function useStable<T>(value: T, key: string): T {
@@ -66,6 +77,7 @@ export function useClientTable<Row, F extends Record<string, string> = Record<st
   initialSort = null,
   pageSize = 25,
   inUrl = false,
+  sectionPageKeys = [],
 }: ClientTableOptions<Row, F>) {
   const [urlParams, setUrlParams] = useSearchParams();
   const [memoryParams, setMemoryParams] = useState(() => new URLSearchParams());
@@ -85,7 +97,11 @@ export function useClientTable<Row, F extends Record<string, string> = Record<st
 
   /** Merges `change` into the saved state and writes it (URL: replace, no scroll reset). */
   const write = (change: Partial<TableParams<F>>) => {
-    const update = (prev: URLSearchParams) => writeTableParams(prev, { ...readTableParams(prev, defaults), ...change }, defaults);
+    const update = (prev: URLSearchParams) => {
+      const out = writeTableParams(prev, { ...readTableParams(prev, defaults), ...change }, defaults);
+      if (change.page === 1) for (const key of sectionPageKeys) out.delete(key);
+      return out;
+    };
     if (inUrl) setUrlParams(update, { replace: true, preventScrollReset: true });
     else setMemoryParams(update);
   };
@@ -167,11 +183,7 @@ export function useClientTable<Row, F extends Record<string, string> = Record<st
     /** Changes the page; if the top of the `listId` element is out of view, scrolls it back in (below its scroll margin). */
     setPage: (next: number) => {
       write({ page: next });
-      const el = document.getElementById(listId);
-      if (!el) return;
-      const top = el.getBoundingClientRect().top;
-      const margin = parseFloat(getComputedStyle(el).scrollMarginTop) || 0;
-      if (top < margin || top > window.innerHeight) el.scrollIntoView({ block: "start" });
+      scrollToList(listId);
     },
     /** Put as `id` on the element around the table or cards, with `scroll-mt-24` so it stops below the sticky Topbar. */
     listId,

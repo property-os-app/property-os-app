@@ -40,6 +40,12 @@ function parseSort(raw: string | null, sortKeys: readonly string[]): SortState {
   return { key: match[1], direction: match[2] as "asc" | "desc" };
 }
 
+/** The page number under `key`; 1 when missing or invalid. */
+export function readPage(params: URLSearchParams, key: string = PAGE_KEY): number {
+  const raw = params.get(key);
+  return raw && /^[1-9]\d{0,5}$/.test(raw) ? Number(raw) : 1;
+}
+
 /** Reads a table's state from query params. Missing, unknown or invalid values fall back to the defaults. */
 export function readTableParams<F extends Record<string, string>>(params: URLSearchParams, defaults: TableDefaults<F>): TableParams<F> {
   const filters = { ...defaults.filters };
@@ -47,13 +53,11 @@ export function readTableParams<F extends Record<string, string>>(params: URLSea
     const raw = params.get(key);
     if (raw !== null && raw !== "" && isAllowed(defaults.filterValues?.[key], raw)) filters[key] = raw as F[typeof key];
   }
-  const rawPage = params.get(PAGE_KEY);
-  const page = rawPage && /^[1-9]\d{0,5}$/.test(rawPage) ? Number(rawPage) : 1;
   return {
     search: params.get(SEARCH_KEY) ?? "",
     filters,
     sort: parseSort(params.get(SORT_KEY), defaults.sortKeys) ?? defaults.sort,
-    page,
+    page: readPage(params),
   };
 }
 
